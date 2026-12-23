@@ -1,0 +1,484 @@
+:root{
+  --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
+  --bg-color:#404040;--province-bg:#cdd9a8;--border-color:#374151;
+  --dice-size:110px;--btn-size:110px;--box-size:120px;--indicator-size:110px;--indicator-inner:79px;
+  --gold-color:#FFD700;--header-blue:#2563eb;--header-red:#dc2626;--header-black:#000;
+  --piece-zhangxiu:#ff471a;--piece-liubei:#008000;--piece-liubiao:#4d0099;--piece-zhangyang:#cea67e;--piece-yuanshu:#ffb84d;--piece-lvbu:#4d4d4d;
+  --plain-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cellipse cx='50' cy='160' rx='70' ry='28' fill='%23a8c080' fill-opacity='0.28'/%3E%3Cellipse cx='150' cy='80' rx='80' ry='32' fill='%23b0c888' fill-opacity='0.22'/%3E%3Cellipse cx='100' cy='190' rx='55' ry='22' fill='%23a0b878' fill-opacity='0.25'/%3E%3C/svg%3E");
+  --mountain-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cpath d='M-20 200 L40 90 L100 200 Z' fill='%237a9a55' fill-opacity='0.75'/%3E%3Cpath d='M60 200 L130 50 L200 200 Z' fill='%235a7a35' fill-opacity='0.8'/%3E%3Cpath d='M100 88 L130 50 L160 88 L145 80 L130 90 L115 80 Z' fill='%23f8f8f8' fill-opacity='0.9'/%3E%3Cpath d='M150 200 L200 110 L250 200 Z' fill='%236a8a45' fill-opacity='0.7'/%3E%3Cpath d='M178 130 L200 110 L222 130 Z' fill='%23f0f0f0' fill-opacity='0.7'/%3E%3C/svg%3E");
+  --hills-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cellipse cx='40' cy='150' rx='65' ry='38' fill='%238aaa60' fill-opacity='0.55'/%3E%3Cellipse cx='130' cy='160' rx='75' ry='42' fill='%237a9a50' fill-opacity='0.5'/%3E%3Cellipse cx='90' cy='100' rx='55' ry='30' fill='%239aba70' fill-opacity='0.42'/%3E%3Cellipse cx='170' cy='70' rx='40' ry='22' fill='%2388a858' fill-opacity='0.45'/%3E%3Cpath d='M20 140 L55 70 L90 140 Z' fill='%237a9a55' fill-opacity='0.38'/%3E%3Cpath d='M95 155 L135 85 L175 155 Z' fill='%235a7a35' fill-opacity='0.34'/%3E%3Cpath d='M-10 90 L20 40 L50 90 Z' fill='%236a8a45' fill-opacity='0.3'/%3E%3C/svg%3E");
+  --hills-sparse: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cellipse cx='70' cy='220' rx='72' ry='38' fill='%238aaa60' fill-opacity='0.4'/%3E%3Cellipse cx='200' cy='235' rx='78' ry='42' fill='%237a9a50' fill-opacity='0.34'/%3E%3Cellipse cx='150' cy='120' rx='55' ry='26' fill='%239aba70' fill-opacity='0.24'/%3E%3Cpath d='M40 240 L90 150 L140 240 Z' fill='%237a9a55' fill-opacity='0.28'/%3E%3Cpath d='M170 260 L215 170 L260 260 Z' fill='%235a7a35' fill-opacity='0.24'/%3E%3C/svg%3E");
+}
+/* ★ NEW: VP indicator danger colors
+   Class-only (no #score-display prefix) so the bar's clone also picks them up.
+   Only the VP number ever receives these classes, so there's no collision risk. */
+.vp-danger-mild {
+  color: #ef4444 !important;
+}
+.vp-danger-extreme {
+  color: #dc2626 !important;
+  animation: vpExtremePulse 1.2s ease-in-out infinite;
+}
+@keyframes vpExtremePulse {
+  0%,100% { text-shadow: 0 0 6px rgba(220,38,38,.45); }
+  50%     { text-shadow: 0 0 18px rgba(220,38,38,1); }
+}
+
+/* ★ Semi-random dice widget — stacked to exactly match ONE die's footprint */
+.semirandom-widget{
+  display:flex;
+  flex-direction:column;
+  gap:5px;                                 /* matches .dice-group gap */
+  width:var(--dice-size);                  /* 110px — same as one die */
+  height:var(--dice-size);                 /* 110px — same as one die */
+  margin-right:5px;                        /* matches .dice-group gap */
+  flex-shrink:0;
+}
+.semirandom-btn,
+.semirandom-enable-btn{
+  flex:1 1 0;                              /* equal split of remaining height */
+  width:100%;
+  min-height:0;
+  border:3px solid #666;
+  border-radius:12px;
+  background:#1a1a1a;
+  color:#888;
+  cursor:pointer;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:4px;
+  transition:transform .1s,background .2s,box-shadow .2s,border-color .2s,color .2s;
+  font-family:inherit;
+  user-select:none;
+  box-shadow:0 4px 6px rgba(0,0,0,.3);
+  padding:0 4px;
+  box-sizing:border-box;
+  overflow:hidden;
+  white-space:nowrap;
+}
+.semirandom-btn:hover,
+.semirandom-enable-btn:hover{
+  background:#222;
+  transform:translateY(-2px);
+}
+.semirandom-btn:active,
+.semirandom-enable-btn:active{
+  transform:translateY(1px);
+  box-shadow:0 1px 2px rgba(0,0,0,.3);
+}
+
+/* ── Top button: side indicator ── */
+.semirandom-btn{
+  font-size:15px;
+  font-weight:bold;
+  letter-spacing:0.5px;
+}
+.semirandom-emoji{font-size:16px;line-height:1;}
+.semirandom-text{font-size:13px;font-weight:bold;letter-spacing:0.5px;line-height:1;}
+
+/* ── Bottom button: 啟用 toggle ── */
+.semirandom-enable-btn{
+  font-size:15px;
+  font-weight:bold;
+  letter-spacing:1px;
+}
+
+/* ── Side color coding (top button) ── */
+.semirandom-btn.side-cao{
+  border-color:#3385ff;
+  color:#99ddff;
+}
+.semirandom-btn.side-cao:hover{
+  border-color:#5aa0e8;
+  box-shadow:0 6px 12px rgba(51,133,255,.35);
+}
+.semirandom-btn.side-anti{
+  border-color:#ff471a;
+  color:#e4a89b;
+}
+.semirandom-btn.side-anti:hover{
+  border-color:#ff7b5a;
+  box-shadow:0 6px 12px rgba(255,71,26,.35);
+}
+
+/* ── ENABLED state: fully green — overrides the blue / red side colours.
+   Higher specificity (0,4,0) so it also beats .semirandom-btn.side-cao / .side-anti
+   and their :hover variants. ── */
+.semirandom-widget.active .semirandom-btn.side-cao,
+.semirandom-widget.active .semirandom-btn.side-anti,
+.semirandom-widget.active .semirandom-btn{
+  border-color:#44ff88;
+  color:#d8ffd8;
+  background:linear-gradient(180deg,#1a3a1a,#0a1a0a);
+  box-shadow:0 0 14px rgba(68,255,136,.55);
+}
+.semirandom-widget.active .semirandom-enable-btn{
+  border-color:#44ff88;
+  color:#c8ffc8;
+  background:linear-gradient(180deg,#1a5a1a,#0e3a0e);
+  box-shadow:0 0 14px rgba(68,255,136,.5);
+}
+body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var(--bg-color);display:flex;justify-content:center;align-items:flex-start;min-height:100vh;margin:0;padding:20px;overflow-x:auto}
+.game-board{background:transparent;padding:20px;border-radius:12px;width:100%;max-width:1750px;display:flex;flex-direction:column;gap:50px;position:relative}
+/* ==== top title ==== */
+.game-title-top{display:flex;justify-content:center;align-items:center;width:100%}
+.game-title{font-size:80px;font-weight:bold;color:#fff;margin:0;letter-spacing:4px;white-space:nowrap;line-height:1}
+.dice-group{display:flex;gap:5px}
+.dice{width:var(--dice-size);height:var(--dice-size);border:3px solid var(--gold-color);border-radius:12px;cursor:pointer;background:#000;user-select:none;transition:transform .1s,background .2s,box-shadow .2s;box-shadow:0 4px 6px rgba(0,0,0,.3);position:relative;overflow:hidden}
+.dice:hover{background:#1a1a1a;transform:translateY(-2px);box-shadow:0 6px 12px rgba(255,215,0,.2)}
+.dice:active{transform:translateY(2px);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.dice-dots{width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:13px;box-sizing:border-box}
+.dot{width:18px;height:18px;background-color:var(--gold-color);border-radius:50%;align-self:center;justify-self:center;opacity:0;transition:opacity .1s,background-color .1s}
+.dice[data-value="1"] .dot:nth-child(5){opacity:1}.dice[data-value="2"] .dot:nth-child(3),.dice[data-value="2"] .dot:nth-child(7){opacity:1}.dice[data-value="3"] .dot:nth-child(3),.dice[data-value="3"] .dot:nth-child(5),.dice[data-value="3"] .dot:nth-child(7){opacity:1}.dice[data-value="4"] .dot:nth-child(1),.dice[data-value="4"] .dot:nth-child(3),.dice[data-value="4"] .dot:nth-child(7),.dice[data-value="4"] .dot:nth-child(9){opacity:1}.dice[data-value="5"] .dot:nth-child(1),.dice[data-value="5"] .dot:nth-child(3),.dice[data-value="5"] .dot:nth-child(5),.dice[data-value="5"] .dot:nth-child(7),.dice[data-value="5"] .dot:nth-child(9){opacity:1}.dice[data-value="6"] .dot:nth-child(1),.dice[data-value="6"] .dot:nth-child(3),.dice[data-value="6"] .dot:nth-child(4),.dice[data-value="6"] .dot:nth-child(6),.dice[data-value="6"] .dot:nth-child(7),.dice[data-value="6"] .dot:nth-child(9){opacity:1}
+.roll-buttons{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.roll-btn{width:var(--btn-size);height:var(--btn-size);border:3px solid var(--gold-color);border-radius:12px;background:#000;color:var(--gold-color);font-size:32px;font-weight:bold;cursor:pointer;display:flex;justify-content:center;align-items:center;user-select:none;transition:transform .1s,background .2s,box-shadow .2s;box-shadow:0 4px 6px rgba(0,0,0,.3)}
+.roll-btn:hover{background:#1a1a1a;transform:translateY(-2px);box-shadow:0 6px 12px rgba(255,215,0,.2)}
+.roll-btn:active{transform:translateY(2px);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.roll-btn.util-btn{background:#666;border-color:#666;color:#fff;font-size:22px;line-height:1.15;padding:4px;flex-direction:column;text-align:center;font-weight:bold}
+.roll-btn.util-btn:hover{background:#555}
+.roll-btn.util-btn:active{background:#444}
+#kangcao-btn.needs-roll{background:var(--anti-cao-color);border-color:var(--anti-cao-color);color:#fff}
+#kangcao-btn.needs-roll:hover{background:#cc3300}
+.reset-btn{margin-left:5px;width:var(--btn-size);height:var(--btn-size);border:3px solid #666;border-radius:12px;background:#666;color:#fff;font-size:22px;font-weight:bold;cursor:pointer;display:flex;justify-content:center;align-items:center;user-select:none;transition:transform .1s,background .2s,box-shadow .2s;box-shadow:0 4px 6px rgba(0,0,0,.3);text-align:center;padding:8px;box-sizing:border-box;line-height:1.2}
+.reset-btn:disabled{opacity:.4;cursor:not-allowed}
+.reset-btn:disabled:hover{background:#666}
+.reset-btn:hover{background:#555}
+.reset-btn.confirm{background:#cc0000;border-color:#cc0000}
+.reset-btn.confirm:hover{background:#a80000}
+/* ==== NEW: victory glow on score box ==== */
+.score-box.victory{
+  border-color:#ffd700;
+  box-shadow:0 0 22px rgba(255,215,0,.75), inset 0 0 14px rgba(255,215,0,.18);
+  animation:victoryPulse 1.6s ease-in-out infinite;
+}
+.score-box.victory .vp-middle #score-display{
+  color:#b8860b;
+  text-shadow:0 0 12px rgba(255,215,0,.85);
+}
+@keyframes victoryPulse{
+  0%,100%{ box-shadow:0 0 14px rgba(255,215,0,.55), inset 0 0 10px rgba(255,215,0,.12); }
+  50%    { box-shadow:0 0 30px rgba(255,215,0,.95), inset 0 0 18px rgba(255,215,0,.25); }
+}
+
+/* ==== NEW: game-over banner ==== */
+.game-over-banner{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);
+  display:none;justify-content:center;align-items:center;z-index:99999;
+}
+.game-over-banner.show{display:flex}
+.go-inner{
+  background:#1c1c1c;color:#fff;padding:34px 52px;border:3px solid var(--gold-color);
+  border-radius:14px;text-align:center;font-family:inherit;
+  box-shadow:0 0 40px rgba(0,0,0,.7);
+}
+.game-over-banner.cao-wins .go-inner{border-color:#3385ff;box-shadow:0 0 44px rgba(51,133,255,.7)}
+.game-over-banner.anti-wins .go-inner{border-color:#ff471a;box-shadow:0 0 44px rgba(255,71,26,.7)}
+.go-inner h2{margin:0 0 14px;font-size:38px;letter-spacing:8px;color:#ffd700;font-family:'Microsoft JhengHei',sans-serif}
+.game-over-banner.cao-wins .go-inner h2{color:#6fb6ff}
+.game-over-banner.anti-wins .go-inner h2{color:#ff7b7b}
+.go-inner p{margin:0 0 22px;font-size:18px;color:#d0d0d0;letter-spacing:2px}
+.go-buttons{display:flex;gap:14px;justify-content:center;align-items:center}
+.go-inner button.close-btn{
+  border-color:#666;
+  color:#cfcfcf;
+  letter-spacing:2px;
+  font-size:15px;
+  padding:10px 22px;
+}
+.go-inner button.close-btn:hover{background:#262626;color:#fff;border-color:#999}
+/* ==== NEW: continue (resume autosave) button ==== */
+.reset-btn.continue-btn{
+  background:linear-gradient(180deg,#1a5a1a,#0e3a0e);
+  border-color:#2a8a2a;
+  color:#c8ffc8;
+  font-size:16px;
+}
+.reset-btn.continue-btn:hover{background:linear-gradient(180deg,#2a7a2a,#1a5a1a)}
+/* Green start state */
+.reset-btn.start-btn{
+  background:linear-gradient(180deg,#2a8a2a,#1a5a1a);
+  border-color:#44ff88;
+  color:#d8ffd8;
+  box-shadow:0 4px 10px rgba(0,0,0,.3), 0 0 14px rgba(68,255,136,.5);
+}
+.reset-btn.start-btn:hover{background:linear-gradient(180deg,#3aa83a,#2a7a2a)}
+/* ==== game-live: subtle green cues on possible actions ==== */
+.game-board.game-live .diplo-content{
+  border-color:#44ff88;
+  box-shadow:0 0 0 1px rgba(68,255,136,.45);
+}
+.game-board.game-live .troop-wrapper:not(.in-pool) .troop-buttons button{
+  background:linear-gradient(180deg,#2a8a2a,#1a5a1a);
+  border-color:#44ff88;
+  color:#d8ffd8;
+}
+.game-board.game-live .troop-wrapper:not(.in-pool) .troop-buttons button:hover{
+  background:linear-gradient(180deg,#3aa83a,#2a7a2a);
+  color:#fff;
+}
+.game-board.game-live .available-pool,
+.game-board.game-live .external-pool{
+  border-color:#44ff88;
+  box-shadow:0 0 10px rgba(68,255,136,.18);
+}
+/* ==== 抗曹判定 — transparent red halo on valid targets ==== */
+.chess-piece.kangcao-target,
+.troop-wrapper.kangcao-target{
+  cursor:pointer;
+  z-index:60;
+}
+.chess-piece.kangcao-target .chess-front,
+.chess-piece.kangcao-target .chess-back,
+.troop-wrapper.kangcao-target .troop-piece{
+  box-shadow:0 0 0 8px rgba(255,71,26,.45);
+  animation:kcRedPulse 1.5s ease-in-out infinite;
+}
+@keyframes kcRedPulse{
+  0%,100%{ box-shadow:0 0 0 6px rgba(255,71,26,.35); }
+  50%    { box-shadow:0 0 0 12px rgba(255,71,26,.65); }
+}
+/* ==== Retreat button — floats below the rightmost invader ==== */
+.retreat-btn{
+  position:fixed;
+  transform:translateX(-50%);
+  padding:6px 14px;
+  background:linear-gradient(180deg,#8b2500,#5a1800);
+  color:#ffd9c0;
+  border:2px solid #cc4400;
+  border-radius:6px;
+  font-family:inherit;
+  font-weight:bold;
+  font-size:13px;
+  cursor:pointer;
+  white-space:nowrap;
+  z-index:999999;
+  box-shadow:0 0 0 2px rgba(255,80,40,.5), 0 0 22px rgba(255,80,40,.9);
+  animation:retreatPulse 1.4s ease-in-out infinite;
+  pointer-events:auto;
+}
+.retreat-btn:hover{ filter:brightness(1.15); }
+@keyframes retreatPulse{
+  0%,100%{ box-shadow:0 0 0 1px rgba(255,80,40,.4), 0 0 8px  rgba(255,80,40,.55); }
+  50%    { box-shadow:0 0 0 2px rgba(255,80,40,.7), 0 0 16px rgba(255,80,40,1); }
+}
+/* ==== 抗曹判定 — picked state (like normal selection, yellow ring) ==== */
+.chess-piece.kangcao-picked .chess-front,
+.chess-piece.kangcao-picked .chess-back,
+.troop-wrapper.kangcao-picked .troop-piece{
+  box-shadow:0 0 0 10px rgba(255,255,0,.55) !important;
+  animation:none !important;
+}
+/* ==== 抗曹判定 — unused strategists glow (prompt to reroll) ==== */
+.strategist-piece.kangcao-strat-cao .strat-outer-front{
+  box-shadow:0 0 0 8px rgba(51,133,255,.5);
+  animation:kcBluePulse 1.5s ease-in-out infinite;
+}
+@keyframes kcBluePulse{
+  0%,100%{ box-shadow:0 0 0 6px rgba(51,133,255,.4); }
+  50%    { box-shadow:0 0 0 12px rgba(51,133,255,.7); }
+}
+.strategist-piece.kangcao-strat-anti .strat-outer-front{
+  box-shadow:0 0 0 8px rgba(255,71,26,.5);
+  animation:kcRedPulse 1.5s ease-in-out infinite;
+}
+/* ==== 抗曹 button — glows when a strategist reroll is pending ==== */
+#kangcao-btn.reroll-cao{
+  border-color:#3385ff !important;
+  animation:kcBtnBlue 1.2s ease-in-out infinite !important;
+}
+@keyframes kcBtnBlue{
+  0%,100%{ box-shadow:0 0 16px 4px rgba(51,133,255,.55); }
+  50%    { box-shadow:0 0 32px 12px rgba(51,133,255,.95); }
+}
+#kangcao-btn.reroll-anti{
+  border-color:#ff471a !important;
+  animation:kcBtnRed 1.2s ease-in-out infinite !important;
+}
+@keyframes kcBtnRed{
+  0%,100%{ box-shadow:0 0 16px 4px rgba(255,71,26,.55); }
+  50%    { box-shadow:0 0 32px 12px rgba(255,71,26,.95); }
+}
+/* ==== NEW: top row (title + settings buttons) ==== */
+.top-row{
+  display:flex;justify-content:space-between;align-items:center;gap:20px;
+  width:100%;flex-wrap:wrap;min-height:130px;
+}
+.top-settings-buttons{
+  display:flex !important;
+  flex-direction:row !important;
+  gap:5px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+/* ==== NEW: bottom controls row (strategist left, dice right) ==== */
+.bottom-controls-row{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:20px;
+  flex-wrap:wrap;width:100%;margin-top:-45px;
+}
+.bottom-controls-row .strategist-section{margin-top:0}
+.dice-section{
+  display:flex;align-items:center;gap:15px;flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.status-row{display:flex;justify-content:flex-start;gap:8px;width:100%;align-items:flex-start;margin-top:-45px}
+.left-status-group{display:flex;gap:5px;align-items:flex-start}
+.box-col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.auto-check{display:flex;align-items:center;gap:5px;font-size:16px;font-weight:bold;color:#fff;cursor:pointer;user-select:none}
+.auto-check input{width:18px;height:18px;cursor:pointer;accent-color:var(--cao-color)}
+.rounds-group{display:flex;gap:5px}
+.rule-text{width:400px;flex:0 0 400px;margin:0 0 0 14px;align-self:center;color:#ffffff;font-size:15px;line-height:1.6;background:rgba(0,0,0,.45);border-left:4px solid var(--gold-color);padding:10px 16px;border-radius:6px;box-sizing:border-box;cursor:pointer;user-select:none;transition:background .15s}
+.rule-text:hover{background:rgba(0,0,0,.6)}
+.rule-text .rule-title{font-weight:bold;font-size:17px;color:#ffffff;margin-bottom:4px;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.rule-text .rule-title-text{flex:1;text-align:left}
+.rule-text .rule-lang-btn{flex-shrink:0;background:rgba(255,215,0,.15);border:1px solid var(--gold-color);color:var(--gold-color);font-size:15px;font-weight:bold;padding:3px 10px;border-radius:5px;cursor:pointer;font-family:inherit;line-height:1.2;letter-spacing:0;min-width:32px;text-align:center;transition:background .15s}
+.rule-text .rule-lang-btn:hover{background:rgba(255,215,0,.35)}
+.rule-text .rule-toggle{font-size:13px;color:#cfcfcf;transition:transform .2s ease;display:inline-block;line-height:1;flex-shrink:0}
+.rule-text.collapsed .rule-toggle{transform:rotate(-90deg)}
+.rule-text .rule-body{overflow:hidden;max-height:260px;opacity:1;transition:max-height .28s ease,opacity .2s ease,margin-top .2s ease;margin-top:2px}
+.rule-text.collapsed .rule-body{max-height:0;opacity:0;margin-top:0}
+.rule-text div{color:#ffffff}
+.status-box{border:3px solid var(--border-color);border-radius:8px;background:#fff;position:relative;box-sizing:border-box;display:flex;justify-content:center;align-items:center;font-weight:bold;width:var(--box-size);height:var(--box-size);flex:none}
+.score-box{display:grid;grid-template-columns:28px 1fr 28px;align-items:stretch;padding:0;position:relative}
+.score-box button{width:100%;border:none;background:#e5e7eb;cursor:pointer;font-size:24px;font-weight:bold;display:flex;align-items:center;justify-content:center;padding:0;transition:background .2s,color .2s;color:var(--bg-color)}
+.score-box button:hover:not(:disabled){background:#d1d5db}
+.score-box button:disabled{cursor:not-allowed;color:#999;background:#f0f0f0}
+.vp-middle{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;height:100%}
+.vp-middle #score-display{font-size:42px;color:var(--bg-color);line-height:1;padding-bottom:18px}
+.vp-label{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:20px;font-weight:bold;color:var(--bg-color);line-height:1;pointer-events:none}
+.turn-box{cursor:pointer;transition:opacity .2s}
+.turn-middle{width:110px;height:110px;background-color:var(--cao-color);display:flex;justify-content:center;align-items:center;border-radius:6px;transition:background-color .3s;box-sizing:border-box}
+.turn-inner{width:75px;height:75px;background-color:var(--cao-light-color);display:flex;justify-content:center;align-items:center;border-radius:4px;transition:background-color .3s}
+.turn-box.anti-cao .turn-middle{background-color:var(--anti-cao-color)}
+.turn-box.anti-cao .turn-inner{background-color:var(--anti-cao-light-color)}
+.turn-inner span{font-size:32px;font-weight:bold;color:black;line-height:1}
+.turn-box.auto-disabled{pointer-events:none}
+.round-num{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:54px;line-height:1;color:#111827}
+.round-text{position:absolute;bottom:8px;left:0;width:100%;text-align:center;font-size:22px;font-weight:bold;color:var(--bg-color)}
+.recovery-area{position:absolute;top:3px;left:3px;right:3px;display:flex;flex-wrap:wrap;gap:2px;justify-content:center;z-index:5}
+/* ★ Round indicator styled as a 3-HP troop piece.
+   Whole tile (outer sq + inner sq + 回合 text + HP boxes) rotates
+   together as one unit, and flips on round change. */
+#round-indicator{
+  position:absolute;
+  width:var(--indicator-size);      /* 110px — matches a troop */
+  height:var(--indicator-size);
+  cursor:pointer;
+  z-index:20;
+  user-select:none;
+  box-sizing:border-box;
+  perspective:1000px;
+  transition:left .3s ease,top .3s ease;
+}
+#round-indicator:hover{ transform:scale(1.05); }
+
+.ri-3d{
+  width:100%;height:100%;
+  position:relative;
+  transform-style:preserve-3d;
+  transition:transform .55s ease;
+}
+#round-indicator.flipped .ri-3d{ transform:rotateY(180deg); }
+
+.ri-side{
+  position:absolute;inset:0;
+  backface-visibility:hidden;
+  box-sizing:border-box;
+  border-radius:6px;
+  box-shadow:0 4px 8px rgba(0,0,0,.4);   /* shadow stays axis-aligned */
+}
+.ri-side.ri-back{ transform:rotateY(180deg); }
+
+/* ★ The visible tile (outer colour + border + inner square + HP + 回合)
+   now lives HERE, so the WHOLE square rotates as one rigid body. */
+.ri-rot-layer{
+  position:absolute;inset:0;
+  transform:rotate(var(--ri-rot,0deg));
+  transition:transform .5s ease, background-color .3s;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  border:none;
+  border-radius:6px;
+  box-sizing:border-box;
+  background-color:var(--cao-color);   /* default; overridden below */
+}
+/* ★ Back face rotates in the SAME direction as the front.
+   Two nested rotateY(180°) transforms cancel out, so no counter-rotation
+   is needed — adding one flips the visual direction on even rounds. */
+.ri-side.ri-back .ri-rot-layer{
+  transform:rotate(var(--ri-rot,0deg));
+}
+/* ★ Corner dot — makes rotation AND flip visibly obvious (dot travels corners) */
+.ri-rot-layer::before{
+  content:'';
+  position:absolute;
+  top:8px; right:8px;
+  width:14px; height:14px;
+  background:rgba(255,255,255,.78);
+  border-radius:50%;
+  box-shadow:0 0 4px rgba(0,0,0,.55);
+  pointer-events:none;
+  z-index:5;
+}
+/* ★ Semantic colour from the widget class (front face default) */
+#round-indicator.anti-cao .ri-rot-layer{
+  background-color:var(--anti-cao-color);
+}
+/* ★ R/B ALTERNATION ON FLIP:
+     front face = semantic colour; back face = OPPOSITE colour.
+     So every flip visibly swaps Blue ↔ Red. */
+
+/* Inner light square — moves with the rot layer */
+.ri-inner-square{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:var(--indicator-inner);
+  height:var(--indicator-inner);
+  background-color:var(--cao-light-color);
+  border-radius:4px;
+  transition:background-color .3s;
+}
+#round-indicator.anti-cao .ri-inner-square{
+  background-color:var(--anti-cao-light-color);
+}
+
+/* 回合 label — rotates with the tile (matches troop-piece feel) */
+.indicator-label{
+  color:black;
+  font-size:32px;
+  font-weight:bold;
+  line-height:1;
+  position:relative;
+  z-index:2;
+}
+
+/* HP box layer rotates within the tile; positions mirror the troop-piece layout */
+.ri-hp-layer{
+  position:absolute;inset:0;
+  transition:transform .4s ease;
+  transform:rotate(var(--ri-rot,0deg));
+  pointer-events:none;
+  z-index:3;
+}
+.ri-hp{ position:absolute;display:flex; }
+.ri-hp span{
+  display:block;width:9px;height:9px;
+  background-color:#fff;border-radius:2px;
+  box-shadow:0 0 2px rgba(0,0,0,.45);
+}
+.ri-hp.ri-top{
+  top:3px;left:50%;transform:translateX(-50%);
+  flex-direction:row;gap:5px;
+}
+.ri-hp.ri-right{
+  right:3px;top:50%;transform:translateY(-50%);
+  flex-direction:column;gap:5px;
+}
+.ri-hp.ri-bottom{
+  bottom:3px;left:50%;transform:translateX(-50%);
+  flex-direction:row;gap:5px;
+}
+.map-and-diplo{display:flex;gap:20px;align-items:flex-start;margin-top:-40px}
+.map-box{width:1450px;height:950px;background:#f5ecd5;border:3px solid var(--border-color);border-radius:12px;box-sizing:border-box;position:relative;flex:none;box-shadow:inset 0 0 40px rgba(90,60,20,.12);overflow:hidden}

@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+<title>曹魏開國 - 遊戲追蹤器 v1.1a</title>
+<!-- __INLINE_CSS__ -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+<div class="game-board" id="game-board">
+
+<!-- ============ TITLE + SETTINGS BUTTONS ============ -->
+<div class="top-row">
+  <h1 class="game-title">曹魏崛起</h1>
+  <div class="top-settings-buttons">
+    <button class="reset-btn" id="undo-btn" onclick="undoLastStep()" title="撤銷上一步">撤銷</button>
+    <button class="reset-btn start-btn" id="reset-btn" onclick="handleResetClick(event)">開始</button>
+    <button class="reset-btn continue-btn" id="continue-btn" onclick="continueSavedGame()" title="載入上次未完成的進度" style="display:none;font-size:16px;">續玩</button>
+    <button class="roll-btn util-btn" onclick="openSettings()">設定</button>
+    <button class="roll-btn util-btn" onclick="openGameRules()">遊戲<br>規則</button>
+    <button class="roll-btn util-btn" onclick="openSave()">💾<br>保存</button>
+    <button class="roll-btn util-btn" onclick="openLoad()">📂<br>載入</button>
+	<button class="roll-btn util-btn" id="online-btn" onclick="openOnlineMenu()">🌐<br>線上</button>
+	<button class="roll-btn util-btn" id="mode-btn" onclick="openModeMenu()">🎮<br>模式</button>
+	<button class="roll-btn util-btn" id="ai-pause-btn" onclick="toggleAIPause()" style="display:none;">⏸<br>暫停</button>
+  </div>
+</div>
+
+<div class="status-row" id="status-row">
+
+<div class="left-status-group">
+<div class="box-col">
+<div class="status-box turn-box cao" id="turn-box" onclick="toggleTurn()"><div class="turn-middle"><div class="turn-inner"><span id="turn-text">天時</span></div></div></div>
+<label class="auto-check"><input type="checkbox" id="auto-turn" checked><span>自動計算</span></label>
+</div>
+<div class="box-col">
+<div class="status-box score-box">
+<button id="vp-minus" onclick="changeScore(-1)">-</button>
+<div class="vp-middle">
+<span id="score-display">7</span>
+<div class="vp-label">資源點</div>
+</div>
+<button id="vp-plus" onclick="changeScore(1)">+</button>
+</div>
+<label class="auto-check"><input type="checkbox" id="auto-vp" checked><span>自動計算</span></label>
+</div>
+</div>
+
+<div class="rounds-group" id="rounds-group">
+<div class="status-box round-box" id="round-1"><span class="round-num">一</span><span class="round-text">197年 春</span><div class="recovery-area" data-round="1"></div></div>
+<div class="status-box round-box" id="round-2"><span class="round-num">二</span><span class="round-text">197年 夏</span><div class="recovery-area" data-round="2"></div></div>
+<div class="status-box round-box" id="round-3"><span class="round-num">三</span><span class="round-text">197年 秋</span><div class="recovery-area" data-round="3"></div></div>
+<div class="status-box round-box" id="round-4"><span class="round-num">四</span><span class="round-text">197年 冬</span><div class="recovery-area" data-round="4"></div></div>
+<div class="status-box round-box" id="round-5"><span class="round-num">五</span><span class="round-text">198年 春</span><div class="recovery-area" data-round="5"></div></div>
+<div class="status-box round-box" id="round-6"><span class="round-num">六</span><span class="round-text">198年 夏</span><div class="recovery-area" data-round="6"></div></div>
+  <button class="round-bar-toggle-btn" id="round-bar-btn"
+          onclick="toggleRoundBar()"
+          title="展開 / 收起右側回合列">回合列 ▶</button>
+</div>
+
+<div class="rule-text" id="rule-text" onclick="toggleRuleText()">
+  <div class="rule-title">
+    <button class="rule-lang-btn" id="rule-lang-btn" onclick="toggleRuleLang(event)" title="簡 / 繁 切換">簡</button>
+    <span class="rule-title-text">每個回合分為下面三個步驟</span>
+    <span class="rule-toggle" id="rule-toggle">▼</span>
+  </div>
+  <div class="rule-body" id="rule-body-simple">
+    <div>1. 抗曹判定：需要曹方資源 ≥ 6</div>
+    <div>2. 行動步驟：雙方輪流行動三次，拉攏、出征或徵召</div>
+    <div>3. 結束步驟：翻回謀士、立場及獻帝，曹方資源 ≥ 6 下回合後手否則先手</div>
+  </div>
+  <div class="rule-body" id="rule-body-full" style="display:none">
+    <div>1. 抗曹判定：需要曹操方資源點 ≥ 6</div>
+    <div>2. 行動步驟：雙方輪流行動三次，每次可選擇拉攏、出征或徵召其中一種。</div>
+    <div>3. 結束步驟：謀士棋、立場棋及獻帝翻回正面，曹操方資源點 ≤ 6 則下回合反曹方先手，否則曹操方先手。</div>
+  </div>  
+</div>
+
+
+</div>
+<div id="round-indicator" class="cao" onclick="handleRoundIndicatorClick(event)">
+  <div class="ri-3d">
+    <div class="ri-side ri-front">
+      <div class="ri-rot-layer">
+        <div class="ri-inner-square"></div>
+        <div class="ri-hp ri-top"><span></span><span></span><span></span></div>
+        <div class="ri-hp ri-right"><span></span><span></span></div>
+        <div class="ri-hp ri-bottom"><span></span></div>
+        <span class="indicator-label">回合</span>
+      </div>
+    </div>
+    <div class="ri-side ri-back">
+      <div class="ri-rot-layer">
+        <div class="ri-inner-square"></div>
+        <div class="ri-hp ri-top"><span></span><span></span><span></span></div>
+        <div class="ri-hp ri-right"><span></span><span></span></div>
+        <div class="ri-hp ri-bottom"><span></span></div>
+        <span class="indicator-label">回合</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="map-and-diplo">
+<div class="map-box">
+<div class="map-region" id="region-henei" onclick="handleProvinceClick('region-henei', event)"><span class="region-name">河內</span></div>
+<div class="map-region" id="region-yingchuan" onclick="handleProvinceClick('region-yingchuan', event)">
+<span class="region-name special">潁川</span><div class="resource-circle">2</div>
+<div class="strategist-piece emperor-piece" id="emperor-piece" onclick="flipEmperor(event)" title="漢獻帝" style="--s-outer:#c13277;--s-inner:#f3bed9;--s-border:#c13277">
+<div class="strat-outer-flip">
+<div class="strat-outer-front"><div class="strategist-inner"><span>漢</span><span>獻</span><span>帝</span></div></div>
+<div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>漢</span><span>獻</span><span>帝</span></div></div></div>
+</div>
+</div>
+</div>
+<div class="map-region shaped" id="region-chenliu" onclick="handleProvinceClick('region-chenliu', event)"></div>
+<div class="map-region shaped" id="region-huainan" onclick="handleProvinceClick('region-huainan', event)"></div>
+<div class="map-region shaped" id="region-qiao" onclick="handleProvinceClick('region-qiao', event)"></div>
+<div class="map-region shaped" id="region-pei" onclick="handleProvinceClick('region-pei', event)"></div>
+<div class="map-region-label" id="label-chenliu"><span class="region-name special">陳留</span><div class="resource-circle">2</div></div>
+<div class="map-region" id="region-nanyang" onclick="handleProvinceClick('region-nanyang', event)"><span class="region-name">南陽</span></div>
+<div class="map-region" id="region-runan" onclick="handleProvinceClick('region-runan', event)"><span class="region-name">汝南</span></div>
+<div class="map-region" id="region-xiangyang" onclick="handleProvinceClick('region-xiangyang', event)"><span class="region-name special">襄陽</span><div class="resource-circle">2</div></div>
+<div class="map-region" id="region-anfeng" onclick="handleProvinceClick('region-anfeng', event)"><span class="region-name">安豐</span></div>
+<div class="map-region" id="region-jiyin" onclick="handleProvinceClick('region-jiyin', event)"><span class="region-name">濟陰</span></div>
+<div class="map-region" id="region-langya" onclick="handleProvinceClick('region-langya', event)"><span class="region-name">瑯琊</span></div>
+<div class="map-region" id="region-xiapi" onclick="handleProvinceClick('region-xiapi', event)"><span class="region-name special">下邳</span><div class="resource-circle">2</div></div>
+<div class="map-region-label" id="label-huainan"><span class="region-name special">淮南</span><div class="resource-circle">2</div></div>
+<div class="map-region-label" id="label-qiao"><span class="region-name">譙</span></div>
+<div class="map-region-label" id="label-pei"><span class="region-name">沛</span></div>
+<svg class="map-svg" viewBox="0 0 1450 950" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+  
+    <pattern id="pat-plain" patternUnits="userSpaceOnUse" width="200" height="200">
+      <rect width="200" height="200" fill="#cdd9a8"/>
+      <ellipse cx="50" cy="160" rx="70" ry="28" fill="#a8c080" fill-opacity="0.28"/>
+      <ellipse cx="150" cy="80" rx="80" ry="32" fill="#b0c888" fill-opacity="0.22"/>
+      <ellipse cx="100" cy="190" rx="55" ry="22" fill="#a0b878" fill-opacity="0.25"/>
+    </pattern>
+	<pattern id="pat-mountain" patternUnits="userSpaceOnUse" width="220" height="220">
+	  <rect width="220" height="220" fill="#cdd9a8"/>
+	  <path d="M-20 200 L40 90 L100 200 Z" fill="#7a9a55" fill-opacity="0.75"/>
+	  <path d="M60 200 L130 50 L200 200 Z" fill="#5a7a35" fill-opacity="0.8"/>
+	  <path d="M150 200 L200 110 L250 200 Z" fill="#6a8a45" fill-opacity="0.7"/>
+	</pattern>
+    <pattern id="pat-hills" patternUnits="userSpaceOnUse" width="180" height="180">
+      <rect width="180" height="180" fill="#cdd9a8"/>
+      <ellipse cx="40" cy="150" rx="65" ry="38" fill="#8aaa60" fill-opacity="0.55"/>
+      <ellipse cx="130" cy="160" rx="75" ry="42" fill="#7a9a50" fill-opacity="0.5"/>
+      <ellipse cx="90" cy="100" rx="55" ry="30" fill="#9aba70" fill-opacity="0.42"/>
+      <ellipse cx="170" cy="70" rx="40" ry="22" fill="#88a858" fill-opacity="0.45"/>
+      <path d="M20 140 L55 70 L90 140 Z" fill="#7a9a55" fill-opacity="0.38"/>
+      <path d="M95 155 L135 85 L175 155 Z" fill="#5a7a35" fill-opacity="0.34"/>
+      <path d="M-10 90 L20 40 L50 90 Z" fill="#6a8a45" fill-opacity="0.3"/>
+    </pattern>
+    <pattern id="pat-hills-sparse" patternUnits="userSpaceOnUse" width="280" height="280">
+      <rect width="280" height="280" fill="#cdd9a8"/>
+      <ellipse cx="70" cy="220" rx="72" ry="38" fill="#8aaa60" fill-opacity="0.4"/>
+      <ellipse cx="200" cy="235" rx="78" ry="42" fill="#7a9a50" fill-opacity="0.34"/>
+      <ellipse cx="150" cy="120" rx="55" ry="26" fill="#9aba70" fill-opacity="0.24"/>
+      <path d="M40 240 L90 150 L140 240 Z" fill="#7a9a55" fill-opacity="0.28"/>
+      <path d="M170 260 L215 170 L260 260 Z" fill="#5a7a35" fill-opacity="0.24"/>
+    </pattern>
+    <clipPath id="clip-henei">
+      <polygon points="-100,-100 600,-100 600,0 500,400 0,400"/>
+    </clipPath>
+    <clipPath id="clip-yingchuan">
+      <polygon points="0,200 400,200 400,450 0,450"/>
+    </clipPath>
+    <linearGradient id="mountain-shade" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#f0f5d8" stop-opacity="1"/>
+      <stop offset="25%"  stop-color="#c8dea0" stop-opacity="0.95"/>
+      <stop offset="55%"  stop-color="#8aab58" stop-opacity="0.8"/>
+      <stop offset="80%"  stop-color="#5a7a35" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#2a4a15" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 河內 — line-art mountains (no base line, thick black sides, translucent fill) -->
+  <polygon points="0,0 500,0 400,200 0,200" fill="#cdd9a8"/>
+  <g clip-path="url(#clip-henei)">
+
+    <!-- 1 big left -->
+    <path d="M 0,134 L 62,92 L 128,124 L 169,174 L 204,193 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 0,134 L 62,92 L 128,124 L 169,174 L 204,193" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 2 -->
+    <path d="M 46,87 L 85,48 L 135,65 L 153,110 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 46,87 L 85,48 L 135,65 L 153,110" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 3 tallest, back -->
+    <path d="M 58,52 L 107,12 L 148,39 L 167,81 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 58,52 L 107,12 L 148,39 L 167,81" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 4 small left foot -->
+    <path d="M 3,166 L 11,154 L 35,162 L 43,184 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 3,166 L 11,154 L 35,162 L 43,184" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 5 tiny -->
+    <path d="M 2,186 L 17,182 L 34,217 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 2,186 L 17,182 L 34,217" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 6 wide central hill -->
+    <path d="M 42,184 L 70,162 L 80,147 L 110,154 L 116,167 L 124,190 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 42,184 L 70,162 L 80,147 L 110,154 L 116,167 L 124,190" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 7 -->
+    <path d="M 75,186 L 88,176 L 122,188 L 136,224 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 75,186 L 88,176 L 122,188 L 136,224" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 8 -->
+    <path d="M 118,166 L 130,164 L 162,201 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 118,166 L 130,164 L 162,201" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 9 -->
+    <path d="M 130,200 L 138,198 L 152,225 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 130,200 L 138,198 L 152,225" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 10 -->
+    <path d="M 160,223 L 179,192 L 210,224 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 160,223 L 179,192 L 210,224" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 11 tiny upper-left -->
+    <path d="M 0,69 L 14,62 L 31,80 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 0,69 L 14,62 L 31,80" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 12 -->
+    <path d="M 208,100 L 223,56 L 251,40 L 286,57 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 208,100 L 223,56 L 251,40 L 286,57" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 13 -->
+    <path d="M 256,32 L 280,22 L 296,31 L 317,56 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 256,32 L 280,22 L 296,31 L 317,56" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 14 -->
+    <path d="M 238,123 L 262,74 L 284,62 L 301,64 L 307,74 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 238,123 L 262,74 L 284,62 L 301,64 L 307,74" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 15 -->
+    <path d="M 246,126 L 299,75 L 348,107 L 354,120 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 246,126 L 299,75 L 348,107 L 354,120" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 16 -->
+    <path d="M 281,123 L 298,90 L 346,89 L 361,102 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 281,123 L 298,90 L 346,89 L 361,102" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 17 -->
+    <path d="M 292,122 L 322,112 L 341,128 L 346,151 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 292,122 L 322,112 L 341,128 L 346,151" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 18 wide back -->
+    <path d="M 264,38 L 334,70 L 348,87 L 226,55 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 264,38 L 334,70 L 348,87 L 226,55" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 19 flat -->
+    <path d="M 301,26 L 313,4 L 407,3 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 301,26 L 313,4 L 407,3" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 20 -->
+    <path d="M 312,37 L 381,6 L 418,10 L 428,20 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 312,37 L 381,6 L 418,10 L 428,20" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 21 -->
+    <path d="M 340,52 L 368,16 L 393,6 L 432,10 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 340,52 L 368,16 L 393,6 L 432,10" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 22 tiny -->
+    <path d="M 327,47 L 346,34 L 340,46 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 327,47 L 346,34 L 340,46" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 23 -->
+    <path d="M 366,56 L 419,16 L 442,45 L 459,68 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 366,56 L 419,16 L 442,45 L 459,68" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 24 -->
+    <path d="M 377,60 L 414,46 L 416,32 L 446,58 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 377,60 L 414,46 L 416,32 L 446,58" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+  </g>
+  <!-- 潁川 — line-art mountains (no base line, thick black sides, translucent fill) -->
+  <polygon points="0,200 400,200 400,450 0,450" fill="#cdd9a8"/>
+  <g clip-path="url(#clip-yingchuan)">
+
+    <!-- 1 wide range -->
+    <path d="M 205,410 L 252,358 L 277,357 L 299,321 L 324,341 L 334,338 L 359,373 L 375,382 L 388,388 L 419,406 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 205,410 L 252,358 L 277,357 L 299,321 L 324,341 L 334,338 L 359,373 L 375,382 L 388,388 L 419,406" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 2 -->
+    <path d="M 312,311 L 346,289 L 352,278 L 367,294 L 391,316 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 312,311 L 346,289 L 352,278 L 367,294 L 391,316" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 3 -->
+    <path d="M 326,312 L 347,306 L 367,316 L 382,330 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 326,312 L 347,306 L 367,316 L 382,330" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 4 -->
+    <path d="M 303,302 L 318,302 L 334,282 L 351,281 L 382,307 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 303,302 L 318,302 L 334,282 L 351,281 L 382,307" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 5 -->
+    <path d="M 364,284 L 376,271 L 395,292 L 409,298 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 364,284 L 376,271 L 395,292 L 409,298" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 6 -->
+    <path d="M 399,316 L 412,310 L 424,328 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 399,316 L 412,310 L 424,328" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 7 -->
+    <path d="M 421,344 L 435,340 L 445,353 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 421,344 L 435,340 L 445,353" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 8 -->
+    <path d="M 429,350 L 442,344 L 459,352 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 429,350 L 442,344 L 459,352" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 9 -->
+    <path d="M 215,406 L 260,364 L 272,378 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 215,406 L 260,364 L 272,378" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 10 -->
+    <path d="M 264,368 L 270,356 L 291,367 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 264,368 L 270,356 L 291,367" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 11 -->
+    <path d="M 278,382 L 291,358 L 314,381 L 338,408 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 278,382 L 291,358 L 314,381 L 338,408" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 12 -->
+    <path d="M 224,424 L 284,394 L 310,402 L 328,422 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 224,424 L 284,394 L 310,402 L 328,422" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 13 -->
+    <path d="M 328,420 L 365,433 L 377,450 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 328,420 L 365,433 L 377,450" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 14 -->
+    <path d="M 414,416 L 400,404 L 384,418 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 414,416 L 400,404 L 384,418" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 15 -->
+    <path d="M 344,462 L 318,442 L 302,433 L 292,443 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 344,462 L 318,442 L 302,433 L 292,443" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 16 -->
+    <path d="M 355,458 L 325,429 L 294,434 L 282,436 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 355,458 L 325,429 L 294,434 L 282,436" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 17 -->
+    <path d="M 232,434 L 262,414 L 289,393 L 310,423 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 232,434 L 262,414 L 289,393 L 310,423" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 18 -->
+    <path d="M 358,382 L 333,366 L 310,383 L 302,398 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 358,382 L 333,366 L 310,383 L 302,398" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 19 -->
+    <path d="M 360,368 L 338,353 L 316,368 L 298,397 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 360,368 L 338,353 L 316,368 L 298,397" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 20 -->
+    <path d="M 58,320 L 43,302 L 25,300 L 9,320 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 58,320 L 43,302 L 25,300 L 9,320" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 21 -->
+    <path d="M 4,315 L 11,303 L 17,321 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 4,315 L 11,303 L 17,321" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 22 -->
+    <path d="M 38,338 L 19,333 L 0,314 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 38,338 L 19,333 L 0,314" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 23 -->
+    <path d="M 35,351 L 21,351 L 2,342 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 35,351 L 21,351 L 2,342" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 24 -->
+    <path d="M 34,362 L 18,354 L 8,354 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 34,362 L 18,354 L 8,354" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+    <!-- 25 -->
+    <path d="M 34,386 L 15,362 L 2,357 Z" fill="#5a7a35" fill-opacity="0.5"/>
+    <path d="M 34,386 L 15,362 L 2,357" fill="none" stroke="#141414" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+  </g>
+  <!-- 陳留 — plain -->
+  <polygon points="400,200 500,0 650,0 650,450 400,450" fill="url(#pat-plain)"/>
+  <!-- 濟陰 — plain -->
+  <polygon points="650,0 1100,0 1100,200 650,200" fill="url(#pat-plain)"/>
+  <!-- 瑯琊 — hills -->
+  <polygon points="1100,0 1450,0 1450,300 1200,300 1200,200 1100,200" fill="url(#pat-hills)"/>
+  <!-- 譙 — plain -->
+  <polygon points="650,200 950,200 950,600 850,600 650,450" fill="url(#pat-plain)"/>
+  <!-- 沛 — plain -->
+  <polygon points="950,200 1200,200 1200,600 950,600" fill="url(#pat-plain)"/>
+  <!-- 下邳 — plain -->
+  <polygon points="1200,300 1450,300 1450,700 1200,700" fill="url(#pat-plain)"/>
+  <!-- 南陽 — mountains (伏牛) -->
+  <polygon points="0,450 300,450 300,700 0,700" fill="url(#pat-mountain)"/>
+  <!-- 汝南 — base (awaiting traced hills) -->
+  <polygon points="300,450 650,450 850,600 850,700 300,700" fill="#cdd9a8"/>
+  <!-- 襄陽 — base (awaiting traced mountains) -->
+  <polygon points="0,700 400,700 400,950 0,950" fill="#cdd9a8"/>
+  <!-- 安豐 — hills -->
+  <polygon points="400,700 850,700 850,950 400,950" fill="url(#pat-hills)"/>
+  <!-- 淮南 — hills (sparse) -->
+  <polygon points="850,600 1200,600 1200,700 1450,700 1450,950 850,950" fill="url(#pat-hills-sparse)"/>
+</svg>
+
+<svg class="yellow-river" viewBox="0 0 1450 950" preserveAspectRatio="none" aria-hidden="true">
+  <!-- 黃河 主河道 -->
+  <path d="M 1 281
+           L 18 271 L 37 255 L 59 246 L 80 253 L 97 259 L 122 259
+           L 143 256 L 155 252 L 164 252 L 176 256 L 188 261 L 203 264
+           L 218 265 L 229 264 L 238 263 L 247 262 L 250 262 L 258 265
+           L 266 267 L 275 270 L 281 267 L 287 263 L 294 259 L 300 255
+           L 321 249 L 340 242 L 362 231 L 375 222 L 385 215 L 399 207
+           L 426 197 L 444 194 L 488 156 L 505 130 L 523 117 L 544 108
+           L 581 73 L 593 41 L 620 19 L 676 17 L 725 8 L 745 0
+           L 787 0
+           L 735 40.2 L 691 50.2 L 628 47.2 L 610 69.2 L 600 91.2 L 567 112
+           L 560 118 L 524 132 L 491 178 L 447 207.7 L 429 208.7 L 350 255.7
+           L 311 263.7 L 273 281.7 L 238 269.7 L 202 271.7 L 162 262.7 L 114 271.7
+           L 61 251.7 L 27 270.7 L 15 283.7 L 2 289.7
+           Z" />
+
+  <!-- 支流 1：河內方向 -->
+  <path d="M 154 0
+           L 151 14.2 L 153 19.2 L 159 23.2 L 171 44.2 L 182 49.2 L 204 65.2
+           L 205 83.2 L 199 102.2 L 199 116.2 L 206 148.2 L 220 168.2 L 220 191.2
+           L 230 195.2 L 233 206.2 L 245 208.2 L 253 201.2 L 314 227.2 L 327 222.2
+           L 338 228.2 L 390 221.2
+           L 425 205.2
+           L 392 203.2 L 341 221.2 L 325 213.2 L 310 218.2 L 294 206.2 L 250 192.2
+           L 237 201.2 L 234 190.2 L 227 185.2 L 226 163.2 L 212 147.2 L 205 111.2
+           L 209 89.2 L 209 61.2 L 173 38.2 L 163 19.2 L 155 14.2 L 159 0
+           Z" />
+
+  <!-- 支流 2：左側 -->
+  <path d="M 0 399.3
+           L 49 384.3 L 75 387.3 L 104 370.3 L 158 349.3 L 216 300.3
+           L 245 306.3 L 275 312.3 L 291 288.3 L 306 284.3 L 313 272.3
+           L 316 259.3
+           L 331.2 261
+           L 322.2 271 L 304.2 293 L 293.2 296 L 280 318.3 L 271 322.3
+           L 251 314.3 L 244 320.3 L 218 305.3 L 198 329.3 L 183 340
+           L 170 351 L 156 365 L 139 374 L 116 374 L 102 377 L 92 381
+           L 76 395 L 59 390 L 45 394 L 38 394 L 27 397 L 20 397
+           L 1 406
+           Z" />
+
+  <!-- 大江 長江 -->
+  <path d="M 387.2 242.2
+           L 400.2 245.2 L 430.2 259.2 L 491.2 279.2 L 544.2 282.2 L 562.2 291.2
+           L 576.2 293 L 583.2 306 L 585.2 313 L 589.2 341.2 L 593.2 368.2
+           L 594.2 389.2 L 597.2 407.2 L 604.2 422.2 L 614.2 442.2 L 626.2 464.2
+           L 633 475.8 L 661 473.8 L 680 476.8 L 700 485.8 L 725 489.8
+           L 734 497.8 L 749 497.8 L 777 503.8 L 785.5 524.8 L 830.5 520.8
+           L 846.5 525.8 L 865.5 549.8 L 872.5 561.8 L 889.5 574.8 L 918.5 573.8
+           L 937.5 586.8 L 946.5 605.8 L 947.5 626.8 L 952.5 642.8 L 971.5 659.8
+           L 990.5 669.8 L 1005.5 669.8 L 1018.5 682.8 L 1030.5 695.8
+           L 1048.5 704.8 L 1059.5 712.8 L 1064.5 719.8 L 1079.5 731.8
+           L 1095.5 742.8 L 1109.5 754.8 L 1118.5 765.8 L 1137.5 760.8
+           L 1153.5 761.8 L 1168.5 765.8 L 1187.5 768.8 L 1205.5 763.8
+           L 1215.5 753.8 L 1235.5 745.8 L 1244.5 737.8 L 1250.5 721.8
+           L 1265.5 702.8 L 1283.5 695.8 L 1300.5 697.8 L 1314.5 712.8
+           L 1323.5 725.8 L 1335.5 737.8 L 1356.8 736.8 L 1366.8 717.8
+           L 1372.8 700.8 L 1378.8 687.8 L 1383.8 675.8 L 1386.8 662.8
+           L 1398.8 662.8 L 1409.8 642.8 L 1402.8 613.8 L 1408.8 584.8
+           L 1429.8 567.8 L 1444.8 561.8 L 1449.8 558.8
+           L 1449 575.2
+           L 1430 582.2 L 1416 605.2 L 1417 621.2 L 1421 644.2 L 1415 662.2
+           L 1394 683.2 L 1367 745.2 L 1357 751.2 L 1342 753.2 L 1330 751.2
+           L 1319 742.2 L 1306 722.2 L 1289 708.2 L 1270 713.2 L 1254 733.2
+           L 1242.2 754.2 L 1228.2 759.2 L 1220.2 769.2 L 1208.2 776.2
+           L 1179.2 779.2 L 1153.2 773.2 L 1125.2 773.2 L 1110.2 783.2
+           L 1102.2 763.2 L 1087.2 751.2 L 1050.2 715.2 L 1023.2 704.2
+           L 1007.2 676.2 L 999.2 675.2 L 982.2 675.2 L 965.2 665.2
+           L 946.8 650.2 L 941.8 634.2 L 940.8 614.2 L 938.8 603.2
+           L 928.8 592.2 L 920.8 586.2 L 905.8 580.2 L 894.8 579.2
+           L 883.8 582.2 L 868.8 574.2 L 860.8 559.2 L 853.8 549.2
+           L 846.8 539.2 L 837.8 530.2 L 826.8 530.2 L 811.8 532.2
+           L 792.8 534.2 L 777.8 532.2 L 770.8 518.2 L 763.8 503.2
+           L 742.8 507.2 L 726.8 502.2 L 716.8 491.2 L 701.8 492.2
+           L 686.8 489.2 L 669.2 481.2 L 633.2 483.2 L 625.2 480.2
+           L 609.2 443.2 L 592.2 417.2 L 588.2 378.2 L 582.2 335.2
+           L 571.2 297.2 L 555.2 296.2 L 542.2 289.2 L 496.2 287.2
+           L 491.2 284.2 L 481.2 284.2 L 421.2 261.2 L 401.2 252.2
+           L 381.2 246.2
+           Z" />
+</svg>
+<svg class="map-borders" viewBox="0 0 1450 950" preserveAspectRatio="none" aria-hidden="true">
+  <polygon points="0,0 500,0 400,200 0,200"/>
+  <polygon points="0,200 400,200 400,450 0,450"/>
+  <polygon points="400,200 500,0 650,0 650,450 400,450"/>
+  <polygon points="650,0 1100,0 1100,200 650,200"/>
+  <polygon points="1100,0 1450,0 1450,300 1200,300 1200,200 1100,200"/>
+  <polygon points="650,200 950,200 950,600 850,600 650,450"/>
+  <polygon points="950,200 1200,200 1200,600 950,600"/>
+  <polygon points="1200,300 1450,300 1450,700 1200,700"/>
+  <polygon points="0,450 300,450 300,700 0,700"/>
+  <polygon points="300,450 650,450 850,600 850,700 300,700"/>
+  <polygon points="0,700 400,700 400,950 0,950"/>
+  <polygon points="400,700 850,700 850,950 400,950"/>
+  <polygon points="850,600 1200,600 1200,700 1450,700 1450,950 850,950"/>
+</svg>
+
+</div>
+
+<div class="diplo-column">
+<div class="diplo-header blue" onclick="handleTargetClick('content-liancao')">聯曹</div>
+<div class="diplo-spacer-small"></div>
+<div class="diplo-content" id="content-liancao" onclick="handleTargetClick('content-liancao')"><div class="top-text black">使用獻帝才能出征</div><div class="piece-area"></div><div class="bottom-text black">回合結束翻回正面</div></div>
+<div class="diplo-spacer-large" onclick="handleTargetClick('content-zhongli')"></div>
+<div class="diplo-header black" onclick="handleTargetClick('content-zhongli')">中立</div>
+<div class="diplo-spacer-small"></div>
+<div class="diplo-content" id="content-zhongli" onclick="handleTargetClick('content-zhongli')"><div></div>
+<div class="piece-area">
+<div class="chess-piece piece-liubei" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>劉</span><span>備</span><div class="dice-icon" data-dice="1"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>劉</span><span>備</span></div><div class="dice-icon" data-dice="1"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+<div class="chess-piece piece-liubiao" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>劉</span><span>表</span><div class="dice-icon" data-dice="2"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>劉</span><span>表</span></div><div class="dice-icon" data-dice="2"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+<div class="chess-piece piece-zhangxiu" id="piece-zhangxiu" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>張</span><span>繡</span><div class="dice-icon" data-dice="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>張</span><span>繡</span></div><div class="dice-icon" data-dice="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+<div class="chess-piece piece-zhangyang" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>張</span><span>揚</span><div class="dice-icon" data-dice="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>張</span><span>揚</span></div><div class="dice-icon" data-dice="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+</div>
+<div class="bottom-text black">回合結束翻回正面</div></div>
+<div class="diplo-spacer-large" onclick="handleTargetClick('content-fancao')"></div>
+<div class="diplo-header red" onclick="handleTargetClick('content-fancao')">反曹</div>
+<div class="diplo-spacer-small"></div>
+<div class="diplo-content" id="content-fancao" onclick="handleTargetClick('content-fancao')"><div class="top-text red">立場棋背面朝上</div>
+<div class="piece-area">
+<div class="chess-piece piece-yuanshu flipped" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>袁</span><span>術</span><div class="dice-icon" data-dice="5"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>袁</span><span>術</span></div><div class="dice-icon" data-dice="5"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+<div class="chess-piece piece-lvbu flipped" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>呂</span><span>布</span><div class="dice-icon" data-dice="6"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>呂</span><span>布</span></div><div class="dice-icon" data-dice="6"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+</div>
+<div class="bottom-text red">回合結束不翻回正面</div></div>
+</div>
+</div>
+
+<!-- ============ Strategist (left) + Dice cluster (right) ============ -->
+<div class="bottom-controls-row">
+  <div class="strategist-section">
+    <span class="pool-label">謀士</span>
+    <div class="strategist-row" id="strategist-row">
+      <div class="strategist-piece" data-faction="caocao" onclick="flipStrategist(this)" style="--s-outer:#3385ff;--s-inner:#99ddff;--s-border:#3385ff"><div class="strat-outer-flip"><div class="strat-outer-front"><div class="strategist-inner"><span>郭</span><span>嘉</span></div></div><div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>郭</span><span>嘉</span></div></div></div></div></div>
+      <div class="strategist-piece" data-faction="caocao" onclick="flipStrategist(this)" style="--s-outer:#3385ff;--s-inner:#99ddff;--s-border:#3385ff"><div class="strat-outer-flip"><div class="strat-outer-front"><div class="strategist-inner"><span>荀</span><span>彧</span></div></div><div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>荀</span><span>彧</span></div></div></div></div></div>
+      <div class="strategist-piece" data-faction="caocao" onclick="flipStrategist(this)" style="--s-outer:#3385ff;--s-inner:#99ddff;--s-border:#3385ff"><div class="strat-outer-flip"><div class="strat-outer-front"><div class="strategist-inner"><span>荀</span><span>攸</span></div></div><div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>荀</span><span>攸</span></div></div></div></div></div>
+      <div class="strategist-piece" data-faction="liubiao" onclick="flipStrategist(this)" style="--s-outer:#4d0099;--s-inner:#b1aed0;--s-border:#4d0099"><div class="strat-outer-flip"><div class="strat-outer-front"><div class="strategist-inner"><span>蒯</span><span>越</span></div></div><div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>蒯</span><span>越</span></div></div></div></div></div>
+      <div class="strategist-piece" data-faction="zhangxiu" onclick="flipStrategist(this)" style="--s-outer:#ff471a;--s-inner:#e4a89b;--s-border:#ff471a"><div class="strat-outer-flip"><div class="strat-outer-front"><div class="strategist-inner"><span>賈</span><span>詡</span></div></div><div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>賈</span><span>詡</span></div></div></div></div></div>
+      <div class="strategist-piece" data-faction="lvbu" onclick="flipStrategist(this)" style="--s-outer:#4d4d4d;--s-inner:#e6e6e6;--s-border:#4d4d4d"><div class="strat-outer-flip"><div class="strat-outer-front"><div class="strategist-inner"><span>陳</span><span>宮</span></div></div><div class="strat-outer-back"><div class="strategist-inner-back"><div class="strat-back-bg"><span>陳</span><span>宮</span></div></div></div></div></div>
+    </div>
+  </div>
+
+  <div class="dice-section">
+    <!-- ★ semi-random toggle widget (left of first die) -->
+    <div class="semirandom-widget">
+      <button type="button" class="semirandom-btn side-cao" id="semirandom-btn" onclick="cycleSemiRandomSide()" title="點擊切換：曹操方 / 反曹方（各自獨立運氣）">
+        <span class="semirandom-emoji">🎲</span>
+        <span class="semirandom-text" id="semirandom-side-label">曹操</span>
+      </button>
+      <button type="button" class="semirandom-enable-btn" id="semirandom-enable" onclick="toggleSemiRandomEnabled()" title="開啟／關閉半隨機（每擲一次消耗一次）">
+        <span id="semirandom-enable-label">啟用</span>
+      </button>
+    </div>
+    <div class="dice-group">
+      <div class="dice" onclick="rollDice(this)" data-value="1"><div class="dice-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      <div class="dice" onclick="rollDice(this)" data-value="1"><div class="dice-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      <div class="dice" onclick="rollDice(this)" data-value="1"><div class="dice-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+      <div class="dice" onclick="rollDice(this)" data-value="1"><div class="dice-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+    </div>
+    <button class="roll-btn" onclick="rollMultipleDice(4)">擲4</button>
+    <button class="roll-btn util-btn" id="kangcao-btn" onclick="rollKangCao()">抗曹<br>判定</button>
+  </div>
+</div>
+
+<div class="available-pool" id="available-zone">
+<span class="pool-label">待命部隊</span>
+<div class="pool-content" id="pool-content"></div>
+</div>
+
+<div class="external-pool collapsed" id="external-zone">
+<div class="pool-header" onclick="togglePool('external')">
+  <span class="pool-label">遊戲外部隊</span>
+  <span class="pool-toggle" id="external-toggle">▼</span>
+</div>
+<div class="pool-content" id="external-content"></div>
+</div>
+
+<div class="eliminated-pool collapsed" id="eliminated-zone">
+<div class="pool-header" onclick="togglePool('eliminated')">
+  <span class="pool-label">淘汰</span>
+  <span class="pool-toggle" id="eliminated-toggle">▼</span>
+</div>
+<div class="pool-content" id="eliminated-content"></div>
+</div>
+</div>
+
+<div class="game-over-banner" id="game-over-banner">
+  <div class="go-inner">
+    <h2 id="game-over-title">曹操方勝利！</h2>
+    <p id="game-over-body">最終資源點：8 / 8</p>
+    <div class="go-buttons">
+      <button onclick="performReset()">再來一局</button>
+      <button class="close-btn" onclick="closeGameOverBanner()">關閉</button>
+    </div>
+  </div>
+</div>
+<div id="coord-display" style="display:none;position:fixed;pointer-events:none;z-index:999999;background:rgba(0,0,0,.9);color:#ffd700;border:2px solid #ffd700;border-radius:6px;padding:6px 10px;font-family:'Consolas','Courier New',monospace;font-size:13px;font-weight:bold;line-height:1.45;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.6)"></div>
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>⚙ 設定 / 除錯介面</h2>
+      <button class="modal-close" onclick="closeModal('settings-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="settings-content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="rules-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📜 遊戲規則</h2>
+      <button class="modal-close" onclick="closeModal('rules-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="rules-content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="save-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>💾 保存遊戲</h2>
+      <button class="modal-close" onclick="closeModal('save-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>複製下面的 JSON 或下載為檔案，即可保存當前遊戲進度。</p>
+      <textarea id="save-textarea" readonly></textarea>
+      <div class="btn-row">
+        <button class="dbg-btn success" onclick="copySaveJSON()">📋 複製到剪貼板</button>
+        <button class="dbg-btn" onclick="downloadSaveJSON()">💾 下載 .json 檔案</button>
+        <button class="dbg-btn" onclick="renderSaveTextarea()">🔄 重新產生</button>
+      </div>
+      <div id="save-status" style="color:#9fe8a0;font-size:12px;margin-top:8px"></div>
+
+      <h3 style="margin-top:24px;">📊 遊戲日誌（機器學習用）</h3>
+      <p>所有遊戲事件都會自動記錄（JSONL 格式，每行一筆）。可下載給 AI 訓練。</p>
+      <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;">
+        <span id="log-count" style="color:#888;font-size:12px;">0 筆事件</span>
+        <button class="dbg-btn" onclick="downloadBigLog()">💾 下載日誌 (.jsonl)</button>
+        <button class="dbg-btn" onclick="copyBigLog()">📋 複製</button>
+        <button class="dbg-btn danger" onclick="clearBigLog()">🗑 清空</button>
+        <button class="dbg-btn" onclick="refreshBigLogView()">🔄 重新整理</button>
+      </div>
+      <textarea id="log-textarea" readonly placeholder="尚無日誌記錄，開始遊戲後會自動出現。" style="min-height:180px;background:#0a0a0a;color:#9fe8a0;font-size:11px;"></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="load-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📂 載入遊戲</h2>
+      <button class="modal-close" onclick="closeModal('load-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>上傳 JSON 檔案，或貼上下面的文字後點擊「載入」。</p>
+      <input type="file" id="load-file-input" accept=".json,application/json" onchange="handleLoadFile(event)">
+      <textarea id="load-textarea" placeholder="在此貼上 JSON..."></textarea>
+      <div class="btn-row">
+        <button class="dbg-btn success" onclick="applyLoadJSON()">📂 載入</button>
+        <button class="dbg-btn danger" onclick="clearLoadTextarea()">🗑 清空</button>
+      </div>
+      <div id="load-error" style="color:#ff8080;font-size:12px;margin-top:8px;white-space:pre-wrap"></div>
+      <div id="load-status" style="color:#9fe8a0;font-size:12px;margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- __INLINE_JS__ -->
+</body>
+</html>

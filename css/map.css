@@ -1,0 +1,144 @@
+/* ==== provinces: transparent hit-area boxes; all visuals drawn by the SVG ==== */
+.map-region{position:absolute;z-index:3;border:5px solid transparent;background:transparent;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:54px;font-weight:900;color:#333;box-sizing:border-box;cursor:pointer;overflow:visible}
+/* ==== Retreat button — sits BELOW the troop, above everything ==== */
+.retreat-btn{
+  position:absolute;
+  top:100%;                    /* right below the tile */
+  left:50%;
+  transform:translateX(-50%);
+  margin-top:4px;
+  padding:6px 14px;
+  background:linear-gradient(180deg,#8b2500,#5a1800);
+  color:#ffd9c0; border:2px solid #cc4400;
+  border-radius:6px; font-weight:bold; font-size:13px;
+  font-family:inherit; cursor:pointer; white-space:nowrap;
+  z-index:9999;                /* always on top — covers adjacent provinces */
+  box-shadow:0 0 0 2px rgba(255,80,40,.5), 0 0 22px rgba(255,80,40,.9);
+  animation:retreatPulse 1.4s ease-in-out infinite;
+}
+.retreat-btn:hover{
+  filter:brightness(1.15);
+  transform:translateX(-50%) scale(1.06);
+}
+@keyframes retreatPulse{
+  0%,100%{ box-shadow:0 0 0 2px rgba(255,80,40,.4), 0 0 14px rgba(255,80,40,.55); }
+  50%    { box-shadow:0 0 0 4px rgba(255,80,40,.7), 0 0 28px rgba(255,80,40,1); }
+}
+/* ==== Troop reachability dim overlay ==== */
+.reach-overlay{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;z-index:4;   /* above map-region divs (z=3), below troops (z=15) */
+}
+.map-region-label{
+  position:absolute;z-index:2;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  font-size:54px;font-weight:900;color:#333;
+  box-sizing:border-box;pointer-events:none;
+}
+/* ==== unified map SVG (all 13 provinces as polygons) ==== */
+.map-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.map-svg polygon{stroke:var(--bg-color);stroke-width:11;stroke-linejoin:miter;stroke-miterlimit:10;stroke-linecap:butt}
+.map-svg path[fill="#5a7a35"]{fill:url(#mountain-shade);fill-opacity:1}
+.strategist-inner,.strategist-inner-back{width:90px;height:90px;background-color:var(--s-inner,#99ddff);border:2px solid var(--s-border,#3385ff);border-radius:4px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;padding:6px 6px 6px 4px;box-sizing:border-box;font-size:21px;font-weight:900;letter-spacing:2px;line-height:1.05}
+/* ==== Yellow River overlay (visual only) ==== */
+.yellow-river{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.yellow-river path{fill:#cceeff;stroke:none;opacity:1}
+/* overlay that paints province borders above the river */
+.map-borders{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;z-index:1;   /* same as river, later in DOM → paints on top */
+}
+.map-borders polygon{
+  fill:none;
+  stroke:var(--bg-color);
+  stroke-width:11;
+  stroke-linejoin:miter;
+  stroke-miterlimit:10;
+  stroke-linecap:butt;
+}
+.region-name{font-size:54px;font-weight:900;color:#333;-webkit-text-stroke:0;text-shadow:-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff,2px 2px 0 #fff,-2px 0 0 #fff,2px 0 0 #fff,0 -2px 0 #fff,0 2px 0 #fff;line-height:1}
+.region-name.special{color:#fff;-webkit-text-stroke:0;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,-2px 0 0 #000,2px 0 0 #000,0 -2px 0 #000,0 2px 0 #000}
+.resource-circle{width:44px;height:44px;background-color:#000;border-radius:50%;color:#fff;display:flex;justify-content:center;align-items:center;font-size:32px;font-weight:900;margin-top:6px;-webkit-text-stroke:0;border:1px solid white}
+#region-henei{width:500px;height:200px;top:0;left:0}
+#region-yingchuan{width:384px;height:250px;top:200px;left:16px}
+#region-chenliu{width:250px;height:450px;top:0;left:400px}
+#label-chenliu{top:262px;left:520px;transform:translate(-50%,-50%)}
+#region-nanyang{width:292px;height:250px;top:450px;left:8px}
+#region-runan{width:550px;height:250px;top:450px;left:300px}
+#region-xiangyang{width:376px;height:250px;top:700px;left:24px}
+#region-anfeng{width:450px;height:250px;top:700px;left:400px}
+#region-jiyin{width:450px;height:200px;top:0;left:650px}
+#region-langya{width:350px;height:300px;top:0;left:1100px}
+#region-xiapi{width:250px;height:400px;top:300px;left:1200px}
+#region-huainan{width:600px;height:350px;top:600px;left:850px}
+#patch-huainan-top{top:600px;left:850px;width:350px}
+#patch-huainan-bottom{top:945px;left:850px;width:600px}
+#label-huainan{top:775px;left:1110px;transform:translate(-50%,-50%)}
+#region-qiao{width:300px;height:400px;top:200px;left:650px}
+#patch-qiao{top:200px;left:950px;height:400px}
+#region-pei{width:250px;height:400px;top:200px;left:950px}
+#label-qiao{top:346px;left:800px;transform:translate(-50%,-50%)}
+#label-pei{top:400px;left:1075px;transform:translate(-50%,-50%)}
+.troop-wrapper{width:110px;height:110px;position:absolute;top:50%;left:50%;transform:translate(calc(-50% + var(--offset-x,0px) + var(--drag-x,0px)),calc(-50% + var(--offset-y,0px) + var(--drag-y,0px)));z-index:15;pointer-events:auto}
+.troop-wrapper.in-pool{position:relative;top:auto;left:auto;transform:translate(var(--drag-x,0px),var(--drag-y,0px));display:inline-block}
+.troop-wrapper.in-pool .troop-buttons{display:none}
+.troop-wrapper.dragging{z-index:1000!important;pointer-events:none!important;transition:none!important}
+.map-region.has-dragging{z-index:9998;overflow:visible}
+.troop-piece{width:110px;height:110px;cursor:grab;border-radius:8px;background-color:var(--p-outer,#3385ff);border:3px solid var(--p-border,#374151);transition:transform .4s ease,box-shadow .3s ease;box-sizing:border-box;display:flex;justify-content:center;align-items:center;position:relative;z-index:2;transform:rotate(var(--rotation,0deg)) scale(var(--piece-scale,1));user-select:none}
+.troop-wrapper.dragging .troop-piece{cursor:grabbing}
+.troop-piece.highlighted{box-shadow:0 0 0 10px rgba(255,255,0,.5)}
+.troop-inner{width:79px;height:79px;background-color:var(--p-inner,#99ddff);border:2px solid var(--p-border,#3385ff);border-radius:4px;position:relative;box-sizing:border-box}
+.troop-name-v{position:absolute;top:3px;left:2px;display:flex;flex-direction:column;font-size:20px;font-weight:900;color:#000;line-height:1.05;letter-spacing:0}
+.troop-combat{position:absolute;top:0;right:5px;font-size:33px;font-weight:900;color:#000;line-height:1}
+.troop-piece.cavalry .troop-combat{border:3px solid #000;border-radius:50%;padding:0px 3px;top:1px;right:2px}
+.troop-cost{position:absolute;bottom:1px;right:3px;font-size:16px;font-weight:900;color:#000;line-height:1;display:none}
+.troop-wrapper.in-external .troop-cost{display:block}
+.hp-indicator{position:absolute;display:flex;z-index:3;pointer-events:none}
+.hp-indicator span{display:block;width:9px;height:9px;background-color:#fff;border:none;box-sizing:border-box;border-radius:2px}
+.hp-indicator.hp-top{top:2px;left:50%;transform:translateX(-50%);flex-direction:row;gap:5px}
+.hp-indicator.hp-right{right:2px;top:50%;transform:translateY(-50%);flex-direction:column;gap:5px}
+.hp-indicator.hp-bottom{bottom:2px;left:50%;transform:translateX(-50%);flex-direction:row;gap:5px}
+.hp-indicator.hp-left{left:2px;top:50%;transform:translateY(-50%);flex-direction:column;gap:5px}
+.hp-indicator.hp-bar{gap:2px !important}
+.hp-indicator.hp-bar span{width:8px;height:8px;border-width:1px}
+.hp-indicator.hp-bar span.lost{background-color:#888;border-color:#444}
+.hp-indicator span.lost{background-color:#555;opacity:0.5}
+/* 7-box rows: pull the gap in so the row fits the tile */
+.hp-indicator.hp-top:has(> span:nth-child(7)),
+.hp-indicator.hp-bottom:has(> span:nth-child(6)){gap:3px}
+/* Buttons live OUTSIDE the tile, stacked vertically on the right */
+.troop-buttons{
+  position:absolute;
+  top:50%;
+  left:100%;
+  transform:translateY(-50%);
+  margin-left:2px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  z-index:20;
+}
+.troop-buttons button{
+  width:22px;height:44px;
+  border-radius:5px;
+  border:1px solid #000;
+  background:var(--p-outer,#3385ff);
+  color:#fff;
+  font-size:16px;font-weight:bold;
+  cursor:pointer;
+  display:flex;justify-content:center;align-items:center;
+  padding:0;line-height:1;
+  user-select:none;
+}
+.troop-buttons button:hover{background:var(--p-inner,#99ddff);color:#000}
+.troop-badge{color:#fff;font-weight:900;font-size:11px;padding:3px 5px;border-radius:3px;display:inline-flex;flex-direction:column;align-items:center;line-height:1;border:1.5px solid var(--bg-color);user-select:none;pointer-events:none;transition:font-size .2s,padding .2s}
+.troop-badge.count-1{font-size:20px;padding:8px 14px}
+.troop-badge.count-2{font-size:15px;padding:5px 9px}
+.available-pool{background:#2a2a2a;border:3px solid var(--border-color);border-radius:12px;padding:15px 20px;display:flex;align-items:center;gap:20px;min-height:140px;flex-wrap:wrap;margin-top:-45px}
+.external-pool{background:#1a2a3a;border:3px solid #3a5a7a;border-radius:12px;padding:15px 20px;display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:60px;flex-wrap:wrap;margin-top:-45px}
+.external-pool .pool-label{color:#a8c8e8}
+.eliminated-pool{background:#2a1a1a;border:3px solid #5a3030;border-radius:12px;padding:15px 20px;display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:60px;flex-wrap:wrap;margin-top:-45px}
+.eliminated-pool .pool-label{color:#e8a8a8}
+.eliminated-pool .troop-wrapper{opacity:0.4;filter:grayscale(0.7)}
+.eliminated-pool .strategist-piece{opacity:0.4;filter:grayscale(0.7);pointer-events:none;cursor:default}
+.eliminated-pool .chess-piece{opacity:0.4;filter:grayscale(0.7);pointer-events:none;cursor:default}

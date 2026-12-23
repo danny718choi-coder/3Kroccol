@@ -3,123 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器</title>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-
-<!-- ═══════════════════════════════════════════════════════════════════
-     DATA MODULE — every static table used by the game lives here.
-     Nothing in this block depends on the DOM, on runtime state, or on
-     any function defined below. Safe to extract to js/data.js verbatim.
-     ═══════════════════════════════════════════════════════════════════ -->
-<script>
-const CONFIG={kangcaoThreshold:6,autoTurnThreshold:7,maxAntiCao:4};
-const MAX_STAT=7;
-
-const stateSequence=[
-  {num:"3",color:"cao"},{num:"3",color:"anti-cao"},
-  {num:"2",color:"cao"},{num:"2",color:"anti-cao"},
-  {num:"1",color:"cao"},{num:"1",color:"anti-cao"}
-];
-
-const DIPLO_LEVEL={'content-fancao':0,'content-zhongli':1,'content-liancao':2};
-
-const FC={
-  caocao:{o:'#3385ff',i:'#99ddff',b:'#3385ff'},
-  liubei:{o:'#008000',i:'#96b69e',b:'#008000'},
-  liubiao:{o:'#4d0099',i:'#b1aed0',b:'#4d0099'},
-  zhangxiu:{o:'#ff471a',i:'#e4a89b',b:'#ff471a'},
-  yuanshu:{o:'#ffb84d',i:'#ffeb99',b:'#ffb84d'},
-  zhangyang:{o:'#cea67e',i:'#e3ccb5',b:'#cea67e'},
-  lvbu:{o:'#4d4d4d',i:'#e6e6e6',b:'#4d4d4d'}
-};
-
-const PROVINCE_RESOURCES={
-  'region-henei':1,'region-yingchuan':2,'region-chenliu':2,'region-nanyang':1,
-  'region-runan':1,'region-xiangyang':2,'region-anfeng':1,'region-jiyin':1,
-  'region-langya':1,'region-xiapi':2,'region-huainan':2,'region-qiao':1,'region-pei':1
-};
-
-const PROVINCE_POLYGONS = {
-  'region-henei':     [[0,0],[500,0],[400,200],[0,200]],
-  'region-yingchuan': [[0,200],[400,200],[400,450],[0,450]],
-  'region-chenliu':   [[400,200],[500,0],[650,0],[650,450],[400,450]],
-  'region-huainan':   [[850,600],[1200,600],[1200,700],[1450,700],[1450,950],[850,950]],
-  'region-qiao':      [[650,200],[950,200],[950,600],[850,600],[650,450]],
-  'region-pei':       [[950,200],[1200,200],[1200,600],[950,600]],
-  'region-nanyang':   [[0,450],[300,450],[300,700],[0,700]],
-  'region-runan':     [[300,450],[650,450],[850,600],[850,700],[300,700]],
-  'region-xiangyang': [[0,700],[400,700],[400,950],[0,950]],
-  'region-anfeng':    [[400,700],[850,700],[850,950],[400,950]],
-  'region-jiyin':     [[650,0],[1100,0],[1100,200],[650,200]],
-  'region-langya':    [[1100,0],[1450,0],[1450,300],[1200,300],[1200,200],[1100,200]],
-  'region-xiapi':     [[1200,300],[1450,300],[1450,700],[1200,700]]
-};
-
-const PROVINCE_ADJ = {
-  'region-henei':     ['region-yingchuan','region-chenliu'],
-  'region-yingchuan': ['region-henei','region-chenliu','region-nanyang','region-runan'],
-  'region-chenliu':   ['region-henei','region-yingchuan','region-jiyin','region-qiao','region-runan'],
-  'region-jiyin':     ['region-chenliu','region-langya','region-qiao','region-pei'],
-  'region-langya':    ['region-jiyin','region-pei','region-xiapi'],
-  'region-qiao':      ['region-chenliu','region-jiyin','region-pei','region-runan','region-huainan'],
-  'region-pei':       ['region-jiyin','region-langya','region-qiao','region-xiapi','region-huainan'],
-  'region-xiapi':     ['region-langya','region-pei','region-huainan'],
-  'region-nanyang':   ['region-yingchuan','region-runan','region-xiangyang'],
-  'region-runan':     ['region-yingchuan','region-chenliu','region-qiao','region-nanyang','region-xiangyang','region-anfeng','region-huainan'],
-  'region-xiangyang': ['region-nanyang','region-runan','region-anfeng'],
-  'region-anfeng':    ['region-runan','region-xiangyang','region-huainan'],
-  'region-huainan':   ['region-qiao','region-pei','region-xiapi','region-runan','region-anfeng']
-};
-
-const troopConfig={
-  caocao:{name:['曹','操'],maxHp:4,combat:4,startProvince:'region-qiao',faction:'caocao'},
-  xiahoudun:{name:['夏','侯','惇'],maxHp:4,combat:2,startProvince:'region-qiao',faction:'caocao'},
-  yujin:{name:['于','禁'],maxHp:2,combat:3,startProvince:'region-chenliu',faction:'caocao'},
-  caoren:{name:['曹','仁'],maxHp:4,combat:3,startProvince:'region-runan',faction:'caocao'},
-  caohong:{name:['曹','洪'],maxHp:3,combat:2,startProvince:'region-jiyin',faction:'caocao'},
-  dianwei:{name:['典','韋'],maxHp:1,combat:5,startProvince:'region-jiyin',faction:'caocao'},
-  xiahouyuan:{name:['夏','侯','淵'],maxHp:2,combat:3,startProvince:'region-yingchuan',cavalry:true,faction:'caocao'},
-  lejin:{name:['樂','進'],maxHp:2,combat:3,startProvince:'region-yingchuan',faction:'caocao'},
-  xuhuang:{name:['徐','晃'],maxHp:3,combat:3,startProvince:'available',cavalry:true,faction:'caocao'},
-  liubei_troop:{name:['劉','備'],maxHp:3,combat:2,startProvince:'region-pei',faction:'liubei'},
-  guanyu:{name:['關','羽'],maxHp:2,combat:4,startProvince:'region-pei',faction:'liubei'},
-  zhangfei:{name:['張','飛'],maxHp:1,combat:5,startProvince:'region-pei',faction:'liubei'},
-  huangzhong:{name:['黃','忠'],maxHp:2,combat:4,startProvince:'available',faction:'liubiao'},
-  caimao:{name:['蔡','瑁'],maxHp:4,combat:2,startProvince:'region-xiangyang',faction:'liubiao'},
-  huangzhu:{name:['黃','祖'],maxHp:2,combat:4,startProvince:'region-anfeng',faction:'liubiao'},
-  ganning:{name:['甘','寧'],maxHp:3,combat:3,startProvince:'region-anfeng',faction:'liubiao'},
-  zhangxiu_troop:{name:['張','繡'],maxHp:4,combat:3,startProvince:'region-nanyang',faction:'zhangxiu'},
-  hucheer:{name:['胡','車','兒'],maxHp:1,combat:4,startProvince:'region-nanyang',faction:'zhangxiu'},
-  yangfeng:{name:['楊','奉'],maxHp:2,combat:3,startProvince:'available',cavalry:true,faction:'yuanshu'},
-  jiling:{name:['紀','靈'],maxHp:4,combat:2,startProvince:'region-huainan',faction:'yuanshu'},
-  yuanshu_troop:{name:['袁','術'],maxHp:4,combat:2,startProvince:'region-huainan',faction:'yuanshu'},
-  zhangyang_troop:{name:['張','揚'],maxHp:4,combat:2,startProvince:'region-henei',cavalry:true,faction:'zhangyang'},
-  lvbu_troop:{name:['呂','布'],maxHp:2,combat:4,startProvince:'region-xiapi',cavalry:true,faction:'lvbu'},
-  zhangliao:{name:['張','遼'],maxHp:1,combat:5,startProvince:'available',cavalry:true,faction:'lvbu'},
-  gaoshun:{name:['高','順'],maxHp:1,combat:5,startProvince:'region-xiapi',faction:'lvbu'},
-  zangba:{name:['臧','霸'],maxHp:2,combat:2,startProvince:'region-langya',faction:'lvbu'},
-  xuchu:{name:['許','褚'],maxHp:1,combat:5,cost:2,startProvince:'external',faction:'caocao'},
-  mifang:{name:['糜','芳'],maxHp:2,combat:2,cost:1,startProvince:'external',faction:'liubei'},
-  liupan:{name:['劉','磐'],maxHp:1,combat:4,cost:1,startProvince:'external',faction:'liubiao'},
-  wenping:{name:['文','聘'],maxHp:2,combat:3,cost:1,startProvince:'external',faction:'liubiao'},
-  suigu:{name:['眭','固'],maxHp:2,combat:2,cost:1,startProvince:'external',cavalry:true,faction:'zhangyang'}
-};
-
-const troopDefaults={};
-for(const id in troopConfig){
-  const c=troopConfig[id];
-  troopDefaults[id]={maxHp:c.maxHp, combat:c.combat, cavalry:!!c.cavalry};
-}
-
-const FORBIDDEN_RECTS={
-  'region-henei':[{x:380,y:0,w:120,h:200}],
-  'region-chenliu':[{x:0,y:0,w:100,h:200}],
-  'region-qiao':[{x:0,y:250,w:200,h:150}],
-  'region-pei':[{x:150,y:0,w:100,h:100}],
-  'region-huainan':[{x:350,y:0,w:250,h:100}],
-  'region-yingchuan':[{x:0,y:125,w:125,h:125}]
-};
-</script>
+<title>曹魏開國 - 遊戲追蹤器 v1.1a</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -605,6 +489,8 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 }
 .map-and-diplo{display:flex;gap:20px;align-items:flex-start;margin-top:-40px}
 .map-box{width:1450px;height:950px;background:#f5ecd5;border:3px solid var(--border-color);border-radius:12px;box-sizing:border-box;position:relative;flex:none;box-shadow:inset 0 0 40px rgba(90,60,20,.12);overflow:hidden}
+
+
 /* ==== provinces: transparent hit-area boxes; all visuals drawn by the SVG ==== */
 .map-region{position:absolute;z-index:3;border:5px solid transparent;background:transparent;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:54px;font-weight:900;color:#333;box-sizing:border-box;cursor:pointer;overflow:visible}
 /* ==== Retreat button — sits BELOW the troop, above everything ==== */
@@ -749,6 +635,8 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 .eliminated-pool .troop-wrapper{opacity:0.4;filter:grayscale(0.7)}
 .eliminated-pool .strategist-piece{opacity:0.4;filter:grayscale(0.7);pointer-events:none;cursor:default}
 .eliminated-pool .chess-piece{opacity:0.4;filter:grayscale(0.7);pointer-events:none;cursor:default}
+
+
 /* ==== NEW: pool header (toggle) ==== */
 .pool-header{
   display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;
@@ -1186,7 +1074,9 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   transition: none !important;
 }
 .troop-piece { touch-action: none; }
+
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
 <div class="game-board" id="game-board">
@@ -1855,8 +1745,503 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 </div>
 
 <script>
-/* Static data (CONFIG, MAX_STAT, stateSequence, FC, PROVINCE_*, troopConfig,
-   troopDefaults, FORBIDDEN_RECTS) lives in the DATA <script> block above. */
+/* ===== js/data.js ===== */
+/**
+ * Static game data tables for 曹魏開國 - 遊戲追蹤器.
+ * Zero DOM dependencies, zero runtime state. Safe to import in Node tests.
+ */
+
+const CONFIG={kangcaoThreshold:6,autoTurnThreshold:7,maxAntiCao:4};
+const MAX_STAT=7;
+
+const stateSequence=[
+  {num:"3",color:"cao"},{num:"3",color:"anti-cao"},
+  {num:"2",color:"cao"},{num:"2",color:"anti-cao"},
+  {num:"1",color:"cao"},{num:"1",color:"anti-cao"}
+];
+
+const DIPLO_LEVEL={'content-fancao':0,'content-zhongli':1,'content-liancao':2};
+
+const FC={
+  caocao:{o:'#3385ff',i:'#99ddff',b:'#3385ff'},
+  liubei:{o:'#008000',i:'#96b69e',b:'#008000'},
+  liubiao:{o:'#4d0099',i:'#b1aed0',b:'#4d0099'},
+  zhangxiu:{o:'#ff471a',i:'#e4a89b',b:'#ff471a'},
+  yuanshu:{o:'#ffb84d',i:'#ffeb99',b:'#ffb84d'},
+  zhangyang:{o:'#cea67e',i:'#e3ccb5',b:'#cea67e'},
+  lvbu:{o:'#4d4d4d',i:'#e6e6e6',b:'#4d4d4d'}
+};
+
+const PROVINCE_RESOURCES={
+  'region-henei':1,'region-yingchuan':2,'region-chenliu':2,'region-nanyang':1,
+  'region-runan':1,'region-xiangyang':2,'region-anfeng':1,'region-jiyin':1,
+  'region-langya':1,'region-xiapi':2,'region-huainan':2,'region-qiao':1,'region-pei':1
+};
+
+const PROVINCE_POLYGONS = {
+  'region-henei':     [[0,0],[500,0],[400,200],[0,200]],
+  'region-yingchuan': [[0,200],[400,200],[400,450],[0,450]],
+  'region-chenliu':   [[400,200],[500,0],[650,0],[650,450],[400,450]],
+  'region-huainan':   [[850,600],[1200,600],[1200,700],[1450,700],[1450,950],[850,950]],
+  'region-qiao':      [[650,200],[950,200],[950,600],[850,600],[650,450]],
+  'region-pei':       [[950,200],[1200,200],[1200,600],[950,600]],
+  'region-nanyang':   [[0,450],[300,450],[300,700],[0,700]],
+  'region-runan':     [[300,450],[650,450],[850,600],[850,700],[300,700]],
+  'region-xiangyang': [[0,700],[400,700],[400,950],[0,950]],
+  'region-anfeng':    [[400,700],[850,700],[850,950],[400,950]],
+  'region-jiyin':     [[650,0],[1100,0],[1100,200],[650,200]],
+  'region-langya':    [[1100,0],[1450,0],[1450,300],[1200,300],[1200,200],[1100,200]],
+  'region-xiapi':     [[1200,300],[1450,300],[1450,700],[1200,700]]
+};
+
+const PROVINCE_ADJ = {
+  'region-henei':     ['region-yingchuan','region-chenliu'],
+  'region-yingchuan': ['region-henei','region-chenliu','region-nanyang','region-runan'],
+  'region-chenliu':   ['region-henei','region-yingchuan','region-jiyin','region-qiao','region-runan'],
+  'region-jiyin':     ['region-chenliu','region-langya','region-qiao','region-pei'],
+  'region-langya':    ['region-jiyin','region-pei','region-xiapi'],
+  'region-qiao':      ['region-chenliu','region-jiyin','region-pei','region-runan','region-huainan'],
+  'region-pei':       ['region-jiyin','region-langya','region-qiao','region-xiapi','region-huainan'],
+  'region-xiapi':     ['region-langya','region-pei','region-huainan'],
+  'region-nanyang':   ['region-yingchuan','region-runan','region-xiangyang'],
+  'region-runan':     ['region-yingchuan','region-chenliu','region-qiao','region-nanyang','region-xiangyang','region-anfeng','region-huainan'],
+  'region-xiangyang': ['region-nanyang','region-runan','region-anfeng'],
+  'region-anfeng':    ['region-runan','region-xiangyang','region-huainan'],
+  'region-huainan':   ['region-qiao','region-pei','region-xiapi','region-runan','region-anfeng']
+};
+
+const troopConfig={
+  caocao:{name:['曹','操'],maxHp:4,combat:4,startProvince:'region-qiao',faction:'caocao'},
+  xiahoudun:{name:['夏','侯','惇'],maxHp:4,combat:2,startProvince:'region-qiao',faction:'caocao'},
+  yujin:{name:['于','禁'],maxHp:2,combat:3,startProvince:'region-chenliu',faction:'caocao'},
+  caoren:{name:['曹','仁'],maxHp:4,combat:3,startProvince:'region-runan',faction:'caocao'},
+  caohong:{name:['曹','洪'],maxHp:3,combat:2,startProvince:'region-jiyin',faction:'caocao'},
+  dianwei:{name:['典','韋'],maxHp:1,combat:5,startProvince:'region-jiyin',faction:'caocao'},
+  xiahouyuan:{name:['夏','侯','淵'],maxHp:2,combat:3,startProvince:'region-yingchuan',cavalry:true,faction:'caocao'},
+  lejin:{name:['樂','進'],maxHp:2,combat:3,startProvince:'region-yingchuan',faction:'caocao'},
+  xuhuang:{name:['徐','晃'],maxHp:3,combat:3,startProvince:'available',cavalry:true,faction:'caocao'},
+  liubei_troop:{name:['劉','備'],maxHp:3,combat:2,startProvince:'region-pei',faction:'liubei'},
+  guanyu:{name:['關','羽'],maxHp:2,combat:4,startProvince:'region-pei',faction:'liubei'},
+  zhangfei:{name:['張','飛'],maxHp:1,combat:5,startProvince:'region-pei',faction:'liubei'},
+  huangzhong:{name:['黃','忠'],maxHp:2,combat:4,startProvince:'available',faction:'liubiao'},
+  caimao:{name:['蔡','瑁'],maxHp:4,combat:2,startProvince:'region-xiangyang',faction:'liubiao'},
+  huangzhu:{name:['黃','祖'],maxHp:2,combat:4,startProvince:'region-anfeng',faction:'liubiao'},
+  ganning:{name:['甘','寧'],maxHp:3,combat:3,startProvince:'region-anfeng',faction:'liubiao'},
+  zhangxiu_troop:{name:['張','繡'],maxHp:4,combat:3,startProvince:'region-nanyang',faction:'zhangxiu'},
+  hucheer:{name:['胡','車','兒'],maxHp:1,combat:4,startProvince:'region-nanyang',faction:'zhangxiu'},
+  yangfeng:{name:['楊','奉'],maxHp:2,combat:3,startProvince:'available',cavalry:true,faction:'yuanshu'},
+  jiling:{name:['紀','靈'],maxHp:4,combat:2,startProvince:'region-huainan',faction:'yuanshu'},
+  yuanshu_troop:{name:['袁','術'],maxHp:4,combat:2,startProvince:'region-huainan',faction:'yuanshu'},
+  zhangyang_troop:{name:['張','揚'],maxHp:4,combat:2,startProvince:'region-henei',cavalry:true,faction:'zhangyang'},
+  lvbu_troop:{name:['呂','布'],maxHp:2,combat:4,startProvince:'region-xiapi',cavalry:true,faction:'lvbu'},
+  zhangliao:{name:['張','遼'],maxHp:1,combat:5,startProvince:'available',cavalry:true,faction:'lvbu'},
+  gaoshun:{name:['高','順'],maxHp:1,combat:5,startProvince:'region-xiapi',faction:'lvbu'},
+  zangba:{name:['臧','霸'],maxHp:2,combat:2,startProvince:'region-langya',faction:'lvbu'},
+  xuchu:{name:['許','褚'],maxHp:1,combat:5,cost:2,startProvince:'external',faction:'caocao'},
+  mifang:{name:['糜','芳'],maxHp:2,combat:2,cost:1,startProvince:'external',faction:'liubei'},
+  liupan:{name:['劉','磐'],maxHp:1,combat:4,cost:1,startProvince:'external',faction:'liubiao'},
+  wenping:{name:['文','聘'],maxHp:2,combat:3,cost:1,startProvince:'external',faction:'liubiao'},
+  suigu:{name:['眭','固'],maxHp:2,combat:2,cost:1,startProvince:'external',cavalry:true,faction:'zhangyang'}
+};
+
+const troopDefaults={};
+for(const id in troopConfig){
+  const c=troopConfig[id];
+  troopDefaults[id]={maxHp:c.maxHp, combat:c.combat, cavalry:!!c.cavalry};
+}
+
+const FORBIDDEN_RECTS={
+  'region-henei':[{x:380,y:0,w:120,h:200}],
+  'region-chenliu':[{x:0,y:0,w:100,h:200}],
+  'region-qiao':[{x:0,y:250,w:200,h:150}],
+  'region-pei':[{x:150,y:0,w:100,h:100}],
+  'region-huainan':[{x:350,y:0,w:250,h:100}],
+  'region-yingchuan':[{x:0,y:125,w:125,h:125}]
+};
+
+const ALL_PROVINCE_IDS = Object.keys(PROVINCE_POLYGONS);
+const VALID_PROVINCE_ID_SET = new Set(ALL_PROVINCE_IDS);
+
+const PROVINCE_BOUNDS = Object.freeze({
+  'region-henei':     { width: 500, height: 200, top: 0,   left: 0    },
+  'region-yingchuan': { width: 384, height: 250, top: 200, left: 16   },
+  'region-chenliu':   { width: 250, height: 450, top: 0,   left: 400  },
+  'region-nanyang':   { width: 292, height: 250, top: 450, left: 8    },
+  'region-runan':     { width: 550, height: 250, top: 450, left: 300  },
+  'region-xiangyang': { width: 376, height: 250, top: 700, left: 24   },
+  'region-anfeng':    { width: 450, height: 250, top: 700, left: 400  },
+  'region-jiyin':     { width: 450, height: 200, top: 0,   left: 650  },
+  'region-langya':    { width: 350, height: 300, top: 0,   left: 1100 },
+  'region-xiapi':     { width: 250, height: 400, top: 300, left: 1200 },
+  'region-huainan':   { width: 600, height: 350, top: 600, left: 850  },
+  'region-qiao':      { width: 300, height: 400, top: 200, left: 650  },
+  'region-pei':       { width: 250, height: 400, top: 200, left: 950  }
+});
+
+
+
+/* ===== js/timers.js ===== */
+/**
+ * Centralized timer registry so resets, state loads, disconnects, and rapid
+ * consecutive troop moves cleanly cancel stale callbacks instead of letting
+ * old setTimeout/setInterval handlers clobber newer UI state.
+ */
+
+const _timers = new Map();
+
+function setManagedTimeout(key, fn, delayMs) {
+  clearManagedTimer(key);
+  const id = setTimeout(() => {
+    _timers.delete(key);
+    fn();
+  }, delayMs);
+  _timers.set(key, { type: 'timeout', id });
+  return id;
+}
+
+function setManagedInterval(key, fn, intervalMs) {
+  clearManagedTimer(key);
+  const id = setInterval(fn, intervalMs);
+  _timers.set(key, { type: 'interval', id });
+  return id;
+}
+
+function clearManagedTimer(key) {
+  const entry = _timers.get(key);
+  if (!entry) return false;
+  if (entry.type === 'timeout') {
+    clearTimeout(entry.id);
+  } else {
+    clearInterval(entry.id);
+  }
+  _timers.delete(key);
+  return true;
+}
+
+function clearTimerPrefix(prefix) {
+  let cleared = 0;
+  for (const key of Array.from(_timers.keys())) {
+    if (key.startsWith(prefix)) {
+      clearManagedTimer(key);
+      cleared++;
+    }
+  }
+  return cleared;
+}
+
+function clearAllManagedTimers() {
+  for (const key of Array.from(_timers.keys())) {
+    clearManagedTimer(key);
+  }
+}
+
+function activeTimerCount() {
+  return _timers.size;
+}
+
+
+/* ===== js/layout.js ===== */
+/**
+ * Pure, deterministic auto-grid layout engine for province troop placement.
+ *
+ * Design guarantees:
+ * 1. Always snaps troops into a clean grid — zero manual drift offsets.
+ * 2. Operates strictly in unscaled map coordinates (independent of CSS zoom).
+ * 3. Deterministic troop ordering (faction order, then troop id) so moving a
+ *    troop out and back or syncing over multiplayer always yields the exact
+ *    same coordinates.
+ * 4. Clamps both left/right and top/bottom edges so shifting left to keep +/-
+ *    buttons visible never pushes a troop outside the left edge.
+ */
+
+const FACTION_ORDER = [
+  'caocao',
+  'liubei',
+  'liubiao',
+  'zhangxiu',
+  'yuanshu',
+  'zhangyang',
+  'lvbu'
+];
+
+const BASE_LAYOUT = Object.freeze({
+  tileSize: 110,
+  gapX: 28,
+  gapY: 12,
+  btnOffsetX: 2,
+  btnWidth: 24,
+  btnOffsetY: 33,
+  btnHeight: 44,
+  margin: 6,
+  overflowAllowed: 30
+});
+
+function rectsOverlap(x1, y1, w1, h1, x2, y2, w2, h2) {
+  return x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2;
+}
+
+/**
+ * Computes unscaled layout spacing constants for a given display scale.
+ * Note: tile and button dimensions never change in map coordinates; only
+ * spacing tightens slightly at smaller view scales.
+ */
+function getLayoutConstants(displayScale = 1) {
+  const s = Number.isFinite(displayScale) && displayScale > 0 ? displayScale : 1;
+  const g = Math.pow(Math.min(1, s), 1.5);
+  return {
+    TS: BASE_LAYOUT.tileSize,
+    GAP_X: Math.round(BASE_LAYOUT.gapX * g),
+    GAP_Y: Math.round(BASE_LAYOUT.gapY * g),
+    BTN_OFFSET_X: Math.round(BASE_LAYOUT.btnOffsetX * g),
+    BTN_W: BASE_LAYOUT.btnWidth,
+    BTN_OFFSET_Y: BASE_LAYOUT.btnOffsetY,
+    BTN_H: BASE_LAYOUT.btnHeight,
+    MARGIN: BASE_LAYOUT.margin,
+    OVERFLOW_ALLOWED: BASE_LAYOUT.overflowAllowed
+  };
+}
+
+/**
+ * Deterministic troop ordering inside a province so layout never depends on
+ * DOM append history or move sequence.
+ */
+function sortTroopIds(troopIds, troopConfig) {
+  const rank = new Map(FACTION_ORDER.map((f, idx) => [f, idx]));
+  return [...troopIds].sort((a, b) => {
+    const fa = troopConfig && troopConfig[a] ? troopConfig[a].faction : '';
+    const fb = troopConfig && troopConfig[b] ? troopConfig[b].faction : '';
+    const ra = rank.has(fa) ? rank.get(fa) : 99;
+    const rb = rank.has(fb) ? rank.get(fb) : 99;
+    if (ra !== rb) return ra - rb;
+    return String(a).localeCompare(String(b));
+  });
+}
+
+function clamp(val, min, max) {
+  if (max < min) return min;
+  return Math.max(min, Math.min(max, val));
+}
+
+/**
+ * Computes exact unscaled positions for all troops inside a province.
+ *
+ * Returns:
+ *   {
+ *     cols,
+ *     rows,
+ *     pieceScale,
+ *     positions: [{ id, x, y, offX, offY, bx, by }]
+ *   }
+ */
+function computeRegionLayout({
+  width,
+  height,
+  troopIds,
+  troopConfig = null,
+  forbidden = [],
+  labelRect = null,
+  constants = getLayoutConstants(1)
+}) {
+  const orderedIds = troopConfig ? sortTroopIds(troopIds, troopConfig) : [...troopIds].sort();
+  const n = orderedIds.length;
+  if (n === 0 || !(width > 0) || !(height > 0)) {
+    return { cols: 1, rows: 0, pieceScale: 1, positions: [] };
+  }
+
+  const { TS, GAP_X, GAP_Y, BTN_OFFSET_X, BTN_W, BTN_OFFSET_Y, BTN_H, MARGIN, OVERFLOW_ALLOWED } = constants;
+  const pieceScale = n >= 4 ? 0.90 : 1.0;
+
+  let best = { score: -Infinity, cols: 1, startX: MARGIN, startY: MARGIN };
+
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const totalW = cols * TS + (cols - 1) * GAP_X;
+    const totalWBtn = totalW + BTN_OFFSET_X + BTN_W;
+    const totalH = rows * TS + (rows - 1) * GAP_Y;
+
+    const xCandidates = [
+      MARGIN,
+      Math.round((width - totalWBtn) / 2),
+      width - totalWBtn - MARGIN,
+      Math.round((width - totalW) / 2),
+      width - totalW - MARGIN
+    ];
+    const yCandidates = [
+      MARGIN,
+      Math.round((height - totalH) / 2),
+      height - totalH - MARGIN
+    ];
+
+    const xOpts = [...new Set(xCandidates)];
+    const yOpts = [...new Set(yCandidates)];
+
+    for (const sxRaw of xOpts) {
+      const sx = Math.max(MARGIN, sxRaw);
+      for (const syRaw of yOpts) {
+        const sy = Math.max(MARGIN, syRaw);
+
+        let score = 0;
+        if (sx + totalWBtn <= width - MARGIN) score += 2000;
+        if (sy + totalH <= height - MARGIN) score += 2000;
+        score -= Math.max(0, (sx + totalWBtn) - width) * 6;
+        score -= Math.max(0, (sy + totalH) - height) * 6;
+        score -= rows * 5;
+        score -= Math.abs(cols - rows) * 3;
+        score -= Math.abs(sx - (width - totalWBtn) / 2) * 0.3;
+        score -= Math.abs(sy - (height - totalH) / 2) * 0.3;
+
+        for (let i = 0; i < n; i++) {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const x = sx + col * (TS + GAP_X);
+          const y = sy + row * (TS + GAP_Y);
+          const bx = x + TS + BTN_OFFSET_X;
+          const by = y + BTN_OFFSET_Y;
+
+          for (const f of forbidden) {
+            if (rectsOverlap(x, y, TS, TS, f.x, f.y, f.w, f.h)) score -= 8000;
+            if (rectsOverlap(bx, by, BTN_W, BTN_H, f.x, f.y, f.w, f.h)) score -= 5000;
+          }
+
+          for (let j = 0; j < n; j++) {
+            if (j === i) continue;
+            const c2 = j % cols;
+            const r2 = Math.floor(j / cols);
+            const x2 = sx + c2 * (TS + GAP_X);
+            const y2 = sy + r2 * (TS + GAP_Y);
+            const bx2 = x2 + TS + BTN_OFFSET_X;
+            const by2 = y2 + BTN_OFFSET_Y;
+            if (rectsOverlap(bx, by, BTN_W, BTN_H, x2, y2, TS, TS)) score -= 12000;
+            if (rectsOverlap(x, y, TS, TS, bx2, by2, BTN_W, BTN_H)) score -= 12000;
+          }
+
+          const over = Math.max(
+            0,
+            (x + TS) - width,
+            -x,
+            (y + TS) - height,
+            -y
+          );
+          if (over > OVERFLOW_ALLOWED) score -= 5000;
+
+          const overBtn = Math.max(0, (bx + BTN_W) - (width + 12));
+          if (overBtn > 0) score -= overBtn * 20;
+
+          if (labelRect) {
+            if (rectsOverlap(x, y, TS, TS, labelRect.x, labelRect.y, labelRect.w, labelRect.h)) score -= 1000;
+            if (rectsOverlap(bx, by, BTN_W, BTN_H, labelRect.x, labelRect.y, labelRect.w, labelRect.h)) score -= 600;
+          }
+        }
+
+        if (score > best.score) {
+          best = { score, cols, startX: sx, startY: sy };
+        }
+      }
+    }
+  }
+
+  const { cols, startX, startY } = best;
+  const rows = Math.ceil(n / cols);
+  const gridWBtn = cols * TS + (cols - 1) * GAP_X + BTN_OFFSET_X + BTN_W;
+  const gridH = rows * TS + (rows - 1) * GAP_Y;
+
+  // Clamp both horizontal and vertical edges so shifting left to avoid right-side
+  // overlap never pushes troops past the left edge (or off the top/bottom).
+  const maxStartX = Math.max(MARGIN, width - MARGIN - gridWBtn);
+  const maxStartY = Math.max(MARGIN, height - MARGIN - gridH);
+  const clampedStartX = clamp(startX, MARGIN, maxStartX);
+  const clampedStartY = clamp(startY, MARGIN, maxStartY);
+
+  const positions = orderedIds.map((id, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = clampedStartX + col * (TS + GAP_X);
+    const y = clampedStartY + row * (TS + GAP_Y);
+    const offX = x + TS / 2 - width / 2;
+    const offY = y + TS / 2 - height / 2;
+    return {
+      id,
+      x,
+      y,
+      offX,
+      offY,
+      bx: x + TS + BTN_OFFSET_X,
+      by: y + BTN_OFFSET_Y
+    };
+  });
+
+  return { cols, rows, pieceScale, positions };
+}
+
+
+/* ===== js/state.js ===== */
+/**
+ * Shared snapshot schema validation used by Undo, autosave, JSON import/export,
+ * and PeerJS multiplayer state sync.
+ */
+
+const VALID_SPECIAL_LOCATIONS = new Set([
+  'available',
+  'external',
+  'recovering',
+  'eliminated'
+]);
+
+function validateGameState(state, troopConfig, validProvinceIds = null) {
+  const errors = [];
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return { ok: false, errors: ['State must be a plain object.'] };
+  }
+
+  if (state.troopState !== undefined) {
+    if (!state.troopState || typeof state.troopState !== 'object' || Array.isArray(state.troopState)) {
+      errors.push('troopState must be an object.');
+    } else {
+      for (const [id, st] of Object.entries(state.troopState)) {
+        if (!troopConfig || !troopConfig[id]) continue;
+        if (!st || typeof st !== 'object') {
+          errors.push(`troopState.${id} must be an object.`);
+          continue;
+        }
+        const loc = st.location;
+        if (typeof loc !== 'string') {
+          errors.push(`troopState.${id}.location must be a string.`);
+        } else if (!VALID_SPECIAL_LOCATIONS.has(loc) && validProvinceIds && !validProvinceIds.has(loc)) {
+          errors.push(`troopState.${id}.location "${loc}" is not a known province.`);
+        }
+        if (typeof st.hp !== 'number' || !Number.isFinite(st.hp) || st.hp < 0) {
+          errors.push(`troopState.${id}.hp must be a non-negative number.`);
+        }
+        if (typeof st.maxHp !== 'number' || !Number.isFinite(st.maxHp) || st.maxHp < 1) {
+          errors.push(`troopState.${id}.maxHp must be a positive number.`);
+        }
+      }
+    }
+  }
+
+  if (state.stateIndex !== undefined && (typeof state.stateIndex !== 'number' || !Number.isFinite(state.stateIndex))) {
+    errors.push('stateIndex must be a finite number.');
+  }
+
+  if (state.version !== undefined && typeof state.version !== 'number') {
+    errors.push('version must be a number.');
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
+function sanitizeTroopLocation(location, fallbackLocation, validProvinceIds) {
+  if (typeof location !== 'string') return fallbackLocation;
+  if (VALID_SPECIAL_LOCATIONS.has(location)) return location;
+  if (validProvinceIds && validProvinceIds.has(location)) return location;
+  return fallbackLocation;
+}
+
+
+/* ===== js/game.js ===== */
+
+
+
 
 /* ══════════════════════════════════════════════════════════════════
    BIG LOG — structured event recorder for ML training
@@ -1969,7 +2354,7 @@ function copyBigLog(){
       const ta = document.getElementById('log-textarea');
       if(ta){ ta.select(); document.execCommand('copy'); }
     }
-  }catch(e){}
+  }catch(e){ console.warn('[game] ignored error:', e); }
 }
 function clearBigLog(){
   if(!confirm('清空所有日誌？此動作無法復原。')) return;
@@ -3133,7 +3518,7 @@ function setScale(v){
 /* ★ The round-bar lives outside #game-board, so zoom it explicitly */
   const rb = document.getElementById('round-bar');
   if(rb){
-    if(scaleSupported){ try{ rb.style.zoom = currentScale; }catch(e){} }
+    if(scaleSupported){ try{ rb.style.zoom = currentScale; }catch(e){ console.warn('[game] ignored error:', e); } }
   }
   const disp=document.getElementById('scale-display');
   if(disp) disp.textContent=Math.round(v*100)+'%';
@@ -3760,7 +4145,7 @@ function checkForAutosave(){
     if(!state || !state._gameStarted) return;
     const btn = document.getElementById('continue-btn');
     if(btn) btn.style.display = '';
-  }catch(e){}
+  }catch(e){ console.warn('[game] ignored error:', e); }
 }
 
 function continueSavedGame(){
@@ -3837,7 +4222,7 @@ document.addEventListener('keydown', function(e){
 
   if(!lastCoord){
     // Nothing to record — mouse hasn't been over the map yet.
-    try{ navigator.clipboard.writeText(''); }catch(err){}
+    try{ navigator.clipboard.writeText(''); }catch(err){ console.warn('[game] ignored error:', err); }
     return;
   }
 
@@ -4300,97 +4685,77 @@ function getLabelRect(province){
   if(!container) return null;
   const nameEl=container.querySelector('.region-name');
   const circleEl=container.querySelector('.resource-circle');
-  if(!nameEl)return null;
+  if(!nameEl) return null;
   const pRect=province.getBoundingClientRect();
+  const effW = province.offsetWidth || 1;
+  const effH = province.offsetHeight || 1;
+  // Convert zoomed screen pixels back to unscaled province coordinates
+  const scaleX = pRect.width > 0 ? pRect.width / effW : 1;
+  const scaleY = pRect.height > 0 ? pRect.height / effH : 1;
   const nRect=nameEl.getBoundingClientRect();
   let minX=nRect.left,maxX=nRect.right,minY=nRect.top,maxY=nRect.bottom;
-  if(circleEl){const cRect=circleEl.getBoundingClientRect();minX=Math.min(minX,cRect.left);maxX=Math.max(maxX,cRect.right);minY=Math.min(minY,cRect.top);maxY=Math.max(maxY,cRect.bottom);}
-  return {x:minX-pRect.left,y:minY-pRect.top,w:maxX-minX,h:maxY-minY};
+  if(circleEl){
+    const cRect=circleEl.getBoundingClientRect();
+    minX=Math.min(minX,cRect.left);maxX=Math.max(maxX,cRect.right);
+    minY=Math.min(minY,cRect.top);maxY=Math.max(maxY,cRect.bottom);
+  }
+  return {
+    x:(minX-pRect.left)/scaleX,
+    y:(minY-pRect.top)/scaleY,
+    w:(maxX-minX)/scaleX,
+    h:(maxY-minY)/scaleY
+  };
 }
 
 function layoutRegion(provinceId){
-  const province=document.getElementById(provinceId);
-  if(!province)return;
-  const wrappers=Array.from(province.children).filter(c=>c.classList&&c.classList.contains('troop-wrapper')&&!c.classList.contains('in-pool')&&c.style.display!=='none');
-  const n=wrappers.length;
-  if(n===0)return;
-  const W=province.offsetWidth;
-  const H=province.offsetHeight;
-  const forbidden=FORBIDDEN_RECTS[provinceId]||[];
-  const labelRect=getLabelRect(province);
-  const MARGIN=6;
-  const pieceScale = n>=4 ? 0.90 : 1.0;
+  const province = document.getElementById(provinceId);
+  if(!province) return;
+  const wrappers = Array.from(province.children).filter(
+    c => c.classList && c.classList.contains('troop-wrapper') && !c.classList.contains('in-pool') && c.style.display !== 'none'
+  );
+  if(wrappers.length === 0) return;
 
-  let best={score:-Infinity,cols:1,startX:0,startY:0};
-  for(let cols=1;cols<=n;cols++){
-    const rows=Math.ceil(n/cols);
-    const totalW=cols*TS+(cols-1)*GAP_X;
-    const totalWBtn=totalW+BTN_OFFSET_X+BTN_W;
-    const totalH=rows*TS+(rows-1)*GAP_Y;
-    const xCandidates=[MARGIN, Math.round((W-totalWBtn)/2), W-totalWBtn-MARGIN, Math.round((W-totalW)/2), W-totalW-MARGIN];
-    const yCandidates=[MARGIN, Math.round((H-totalH)/2), H-totalH-MARGIN];
-    const xOpts=[...new Set(xCandidates)];
-    const yOpts=[...new Set(yCandidates)];
-    for(const sxRaw of xOpts){
-      const sx=Math.max(MARGIN, sxRaw);
-      for(const syRaw of yOpts){
-        const sy=Math.max(MARGIN, syRaw);
-        let score=0;
-        if(sx+totalWBtn<=W) score+=2000;
-        if(sy+totalH<=H) score+=2000;
-        score -= Math.max(0,(sx+totalWBtn)-W)*6;
-        score -= Math.max(0,(sy+totalH)-H)*6;
-        score -= rows*5;
-        score -= Math.abs(cols-rows)*3;
-        score -= Math.abs(sx-(W-totalWBtn)/2)*0.3;
-        score -= Math.abs(sy-(H-totalH)/2)*0.3;
-        for(let i=0;i<n;i++){
-          const col=i%cols, row=Math.floor(i/cols);
-          const x=sx+col*(TS+GAP_X);
-          const y=sy+row*(TS+GAP_Y);
-          const bx=x+TS+BTN_OFFSET_X, by=y+BTN_OFFSET_Y;
-          for(const f of forbidden){if(rectsOverlap(x,y,TS,TS,f.x,f.y,f.w,f.h)) score-=8000;}
-          for(const f of forbidden){if(rectsOverlap(bx,by,BTN_W,BTN_H,f.x,f.y,f.w,f.h)) score-=5000;}
-          for(let j=0;j<n;j++){if(j===i) continue;const c2=j%cols,r2=Math.floor(j/cols);const x2=sx+c2*(TS+GAP_X);const y2=sy+r2*(TS+GAP_Y);if(rectsOverlap(bx,by,BTN_W,BTN_H,x2,y2,TS,TS)) score-=12000;}
-          for(let j=0;j<n;j++){if(j===i) continue;const c2=j%cols,r2=Math.floor(j/cols);const x2=sx+c2*(TS+GAP_X);const y2=sy+r2*(TS+GAP_Y);const bx2=x2+TS+BTN_OFFSET_X,by2=y2+BTN_OFFSET_Y;if(rectsOverlap(x,y,TS,TS,bx2,by2,BTN_W,BTN_H)) score-=12000;}
-          const over=Math.max(Math.max(0,(x+TS)-W),Math.max(0,-x),Math.max(0,(y+TS)-H),Math.max(0,-y));
-          if(over>OVERFLOW_ALLOWED) score-=5000;
-          const overBtn=Math.max(0,(bx+BTN_W)-(W+12));
-          if(overBtn>0) score-=overBtn*20;
-          if(labelRect){
-            if(rectsOverlap(x,y,TS,TS,labelRect.x,labelRect.y,labelRect.w,labelRect.h)) score-=1000;
-            if(rectsOverlap(bx,by,BTN_W,BTN_H,labelRect.x,labelRect.y,labelRect.w,labelRect.h)) score-=600;
-          }
-        }
-        if(score>best.score){best={score,cols,startX:sx,startY:sy};}
-      }
-    }
+  const byId = new Map();
+  for(const w of wrappers){
+    const id = w.dataset.troop;
+    if(id) byId.set(id, w);
   }
-  const {cols,startX,startY}=best;
+  const orderedIds = sortTroopIds(Array.from(byId.keys()), troopConfig);
+  const bounds = PROVINCE_BOUNDS[provinceId];
+  const W = province.offsetWidth || (bounds ? bounds.width : 0);
+  const H = province.offsetHeight || (bounds ? bounds.height : 0);
+  const forbidden = FORBIDDEN_RECTS[provinceId] || [];
+  const labelRect = getLabelRect(province);
+  const constants = getLayoutConstants(typeof displayScale === 'number' ? displayScale : 1);
 
-  // ★ Shift the whole grid left if the rightmost column's buttons would
-  //   overflow past the province. This is what causes 張飛's +/- buttons
-  //   to be painted over by 下邳 (later DOM element wins the stacking).
-  const gridWBtn = cols*TS + (cols-1)*GAP_X + BTN_OFFSET_X + BTN_W;
-  const rightLimit = W - MARGIN;
-  let shiftX = 0;
-  if (startX + gridWBtn > rightLimit){
-    shiftX = rightLimit - (startX + gridWBtn);   // negative → moves left
-  }
-
-  wrappers.forEach((w,i)=>{
-    const col=i%cols,row=Math.floor(i/cols);
-    const x=startX+shiftX+col*(TS+GAP_X);
-    const y=startY+row*(TS+GAP_Y);
-    const offX=x+TS/2-W/2;
-    const offY=y+TS/2-H/2;
-    w.style.setProperty('--offset-x',offX+'px');
-    w.style.setProperty('--offset-y',offY+'px');
-    const piece=w.querySelector('.troop-piece');
-    if(piece) piece.style.setProperty('--piece-scale',pieceScale);
+  const result = computeRegionLayout({
+    width: W,
+    height: H,
+    troopIds: orderedIds,
+    troopConfig,
+    forbidden,
+    labelRect,
+    constants
   });
+
+  // Apply deterministic auto-grid positions and clear any stale drag offsets
+  for(const pos of result.positions){
+    const w = byId.get(pos.id);
+    if(!w) continue;
+    w.style.setProperty('--drag-x', '0px');
+    w.style.setProperty('--drag-y', '0px');
+    w.style.setProperty('--offset-x', pos.offX + 'px');
+    w.style.setProperty('--offset-y', pos.offY + 'px');
+    const piece = w.querySelector('.troop-piece');
+    if(piece) piece.style.setProperty('--piece-scale', String(result.pieceScale));
+  }
 }
 
+function relayoutAllRegions(){
+  for(const pid of ALL_PROVINCE_IDS){
+    layoutRegion(pid);
+  }
+}
 function initTroops(){
   const provincesToLayout=new Set();
   for(const id in troopConfig){
@@ -4926,34 +5291,37 @@ function dropTroopOnProvince(wrapper, targetProvince, animate, dropClientX, drop
   const fr = animate ? wrapper.getBoundingClientRect() : null;
   wrapper.classList.remove('in-pool', 'in-external');
 
-  /* ★ Manual placement: use the drop coordinates.
-        Auto placement (no coords): keep the old grid behaviour. */
-  if (hasCoords){
-    const off = computeDropOffset(targetProvince, dropClientX, dropClientY);
-    wrapper.style.setProperty('--offset-x', off.x + 'px');
-    wrapper.style.setProperty('--offset-y', off.y + 'px');
-  } else {
-    wrapper.style.setProperty('--offset-x', '0px');
-    wrapper.style.setProperty('--offset-y', '0px');
-  }
+  /* Always clear stale drag/offset values so every move snaps neatly
+     into the province's deterministic auto-grid. */
+  clearManagedTimer('troop-anim-' + id);
+  wrapper.style.setProperty('--drag-x', '0px');
+  wrapper.style.setProperty('--drag-y', '0px');
+  wrapper.style.setProperty('--offset-x', '0px');
+  wrapper.style.setProperty('--offset-y', '0px');
+  wrapper.style.transition = '';
+  wrapper.style.transform = '';
 
   targetProvince.appendChild(wrapper);
   if (isInPool){ troopState[id].hp = 1; updateTroopRotation(id); }
   troopState[id].location = targetId;
 
   if (sourceProvince) layoutRegion(sourceProvince);
-  if (!hasCoords)     layoutRegion(targetId);   /* ★ skip grid re-layout for manual drops */
+  layoutRegion(targetId);
 
   if (animate && fr){
     const lr = wrapper.getBoundingClientRect();
-    const dx = (fr.left - lr.left) / currentScale;
-    const dy = (fr.top - lr.top) / currentScale;
+    const effScale = (typeof currentScale === 'number' && currentScale > 0) ? currentScale : 1;
+    const dx = (fr.left - lr.left) / effScale;
+    const dy = (fr.top - lr.top) / effScale;
     wrapper.style.transition = 'none';
     wrapper.style.transform = 'translate(calc(-50% + var(--offset-x, 0px) + ' + dx + 'px), calc(-50% + var(--offset-y, 0px) + ' + dy + 'px))';
     void wrapper.offsetWidth;
     wrapper.style.transition = 'transform 0.4s ease';
     wrapper.style.transform = '';
-    setTimeout(() => { wrapper.style.transition = ''; wrapper.style.transform = ''; }, 450);
+    setManagedTimeout('troop-anim-' + id, () => {
+      wrapper.style.transition = '';
+      wrapper.style.transform = '';
+    }, 450);
   }
 
   checkEmperorFlipOnTroopMove(troopConfig[id].faction);
@@ -5489,7 +5857,7 @@ function performReset(){
   const kcBtnReset = document.getElementById('kangcao-btn');
   if (kcBtnReset) kcBtnReset.classList.remove('reroll-cao','reroll-anti');
   kangCaoPickedPiece = null;
-  try{ sessionStorage.removeItem('caowei_autosave'); }catch(e){}
+  try{ sessionStorage.removeItem('caowei_autosave'); }catch(e){ console.warn('[game] ignored error:', e); }
   markGameStopped();
   kangCaoSelectionActive = false;
   document.querySelectorAll('.chess-piece.kangcao-target').forEach(p => p.classList.remove('kangcao-target'));
@@ -5647,6 +6015,12 @@ function captureGameState(){
 }
 
 function applyGameState(state){
+  const _check = validateGameState(state, troopConfig, VALID_PROVINCE_ID_SET);
+  if(!_check.ok){
+    console.warn('[state] Invalid snapshot passed to applyGameState:', _check.errors);
+    if(typeof showToast === 'function') showToast('載入存檔時發現無效資料，已略過異常欄位');
+  }
+  clearTimerPrefix('troop-anim-');
   if(!state || typeof state!=='object') throw new Error('無效的 JSON 資料');
   if(state.version===undefined) throw new Error('缺少 version 欄位');
 
@@ -5875,14 +6249,14 @@ if (Array.isArray(state._selTroopIds)) {
             receives only state — so without this, the guest sees the
             yellow selection ring but not which provinces are valid drops. */
       if (selectedTroops.length && typeof refreshReachOverlayFromSelection === 'function') {
-          try { refreshReachOverlayFromSelection(); } catch(e){}
+          try { refreshReachOverlayFromSelection(); } catch(e){ console.warn('[game] ignored error:', e); }
       } else if (typeof clearReachOverlay === 'function') {
-          try { clearReachOverlay(); } catch(e){}
+          try { clearReachOverlay(); } catch(e){ console.warn('[game] ignored error:', e); }
       }
   } else {
       selectedTroops = [];
       if (typeof clearReachOverlay === 'function') {
-          try { clearReachOverlay(); } catch(e){}
+          try { clearReachOverlay(); } catch(e){ console.warn('[game] ignored error:', e); }
       }
   }
   if (state._kcPicked) {
@@ -5940,7 +6314,7 @@ function copySaveJSON(){
       }).catch(()=>{fallbackCopy(ta);});
       ok=true;
     }
-  }catch(e){}
+  }catch(e){ console.warn('[game] ignored error:', e); }
   if(!ok) fallbackCopy(ta);
 }
 function fallbackCopy(ta){
@@ -6469,7 +6843,7 @@ const _ruleSectionOpen = (function(){
   }catch(e){ return {}; }
 })();
 function _saveRuleSectionState(){
-  try{ sessionStorage.setItem('caowei_ruleSections', JSON.stringify(_ruleSectionOpen)); }catch(e){}
+  try{ sessionStorage.setItem('caowei_ruleSections', JSON.stringify(_ruleSectionOpen)); }catch(e){ console.warn('[game] ignored error:', e); }
 }
 function toggleRuleSection(headerEl){
   const sec = headerEl.closest('.rule-section');
@@ -6504,7 +6878,7 @@ const _settingsSectionOpen = (function(){
   }catch(e){ return {}; }
 })();
 function _saveSettingsSectionState(){
-  try{ sessionStorage.setItem('caowei_settingsSections', JSON.stringify(_settingsSectionOpen)); }catch(e){}
+  try{ sessionStorage.setItem('caowei_settingsSections', JSON.stringify(_settingsSectionOpen)); }catch(e){ console.warn('[game] ignored error:', e); }
 }
 function toggleSettingsSection(headerEl){
   const sec = headerEl.closest('.settings-section');
@@ -7006,7 +7380,7 @@ function ensureRoundBar(){
 
   /* ★ Match the current UI scale + size the bar to the map's height */
   if(scaleSupported && typeof currentScale === 'number' && currentScale > 0){
-    try{ _roundBarEl.style.zoom = currentScale; }catch(e){}
+    try{ _roundBarEl.style.zoom = currentScale; }catch(e){ console.warn('[game] ignored error:', e); }
   }
   {
     const s = (typeof currentScale === 'number' && currentScale > 0) ? currentScale : 1;
@@ -7225,42 +7599,57 @@ function refreshRoundBarClone(){
       if(typeof orig !== 'function') return;
       window[name] = function(){
         const r = orig.apply(this, arguments);
-        try { syncRoundBar(); } catch(e){}
+        try { syncRoundBar(); } catch(e){ console.warn('[game] ignored error:', e); }
         return r;
       };
     });
 })();
 
-window.onload=()=>{
-  // Apply default scale FIRST (100% = internal zoom 0.7)
-  setScale(1.0);
-  // ★ Auto-detect phone/tablet and set a compact scale ONCE per browser.
-  //   Because the flag is stored in localStorage, pressing 重置 (or 再來一局)
-  //   will not re-apply this — the player's manual scale choice survives.
-  (function autoDetectMobileScale(){
-    try{
-      if(localStorage.getItem('caowei_autoScaleApplied') === '1') return;
-      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-                    || (window.innerWidth <= 820 && 'ontouchstart' in window);
-      if(isMobile) setScale(0.55);
-      localStorage.setItem('caowei_autoScaleApplied', '1');
-    }catch(e){}
-  })();
-  if(typeof updateSemiRandomUI === 'function') updateSemiRandomUI();
-  if(typeof updateAIPauseButton === 'function') updateAIPauseButton();
-  captureDiploHTML();
-  updatePoolToggles();
-  setTimeout(updateIndicator,120);
-  initTroops();
-  recalcVP();
-  applyTurnVisual();
-  updateAutoStates();
-  updateDiploHeights();
-  updateRecoveryBadgeSizes();
-  updateUndoButton();
-  checkForAutosave();
-  document.getElementById('auto-vp').addEventListener('change',(e)=>{updateAutoStates();if(e.target.checked)recalcVP();});  document.getElementById('auto-turn').addEventListener('change',updateAutoStates);
-};
+let _gameBooted = false;
+function bootGame(){
+  if(_gameBooted) return;
+  _gameBooted = true;
+  try{
+    // Apply default scale FIRST (100% = internal zoom 0.7)
+    setScale(1.0);
+    // ★ Auto-detect phone/tablet and set a compact scale ONCE per browser.
+    (function autoDetectMobileScale(){
+      try{
+        if(localStorage.getItem('caowei_autoScaleApplied') === '1') return;
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+                      || (window.innerWidth <= 820 && 'ontouchstart' in window);
+        if(isMobile) setScale(0.55);
+        localStorage.setItem('caowei_autoScaleApplied', '1');
+      }catch(e){ console.warn('[game] ignored error:', e); }
+    })();
+    if(typeof updateSemiRandomUI === 'function') updateSemiRandomUI();
+    if(typeof updateAIPauseButton === 'function') updateAIPauseButton();
+    captureDiploHTML();
+    updatePoolToggles();
+    setTimeout(updateIndicator, 120);
+    initTroops();
+    recalcVP();
+    applyTurnVisual();
+    updateAutoStates();
+    updateDiploHeights();
+    updateRecoveryBadgeSizes();
+    updateUndoButton();
+    checkForAutosave();
+    const autoVp = document.getElementById('auto-vp');
+    if(autoVp) autoVp.addEventListener('change', (e) => { updateAutoStates(); if(e.target.checked) recalcVP(); });
+    const autoTurn = document.getElementById('auto-turn');
+    if(autoTurn) autoTurn.addEventListener('change', updateAutoStates);
+  }catch(e){
+    console.error('[game] bootGame failed:', e);
+    if(typeof showToast === 'function') showToast('初始化失敗：' + (e && e.message ? e.message : e));
+  }
+}
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', bootGame, { once: true });
+} else {
+  // Deferred/module script may execute after DOMContentLoaded/load already fired
+  bootGame();
+}
 window.addEventListener('resize', () => {
   const rb = document.getElementById('round-bar');
   if(!rb) return;
@@ -7268,9 +7657,94 @@ window.addEventListener('resize', () => {
   const cap = Math.max(200, Math.round((window.innerHeight - 20) / s));
   rb.style.height = Math.min(950, cap) + 'px';
 });
-</script>
-<!-- ==================== v2.0 ONLINE PATCH (fixed) ==================== -->
-<script>
+
+// Expose UI handlers & network-relayed actions for HTML event attributes and net.js
+if (typeof applyGameState === 'function') window.applyGameState = applyGameState;
+if (typeof applyLoadJSON === 'function') window.applyLoadJSON = applyLoadJSON;
+if (typeof captureGameState === 'function') window.captureGameState = captureGameState;
+if (typeof changeConfig === 'function') window.changeConfig = changeConfig;
+if (typeof changeLuckStrength === 'function') window.changeLuckStrength = changeLuckStrength;
+if (typeof changeScore === 'function') window.changeScore = changeScore;
+if (typeof changeTroopHp === 'function') window.changeTroopHp = changeTroopHp;
+if (typeof clearBigLog === 'function') window.clearBigLog = clearBigLog;
+if (typeof clearLoadTextarea === 'function') window.clearLoadTextarea = clearLoadTextarea;
+if (typeof closeGameOverBanner === 'function') window.closeGameOverBanner = closeGameOverBanner;
+if (typeof closeModal === 'function') window.closeModal = closeModal;
+if (typeof collapseAllRuleSections === 'function') window.collapseAllRuleSections = collapseAllRuleSections;
+if (typeof continueSavedGame === 'function') window.continueSavedGame = continueSavedGame;
+if (typeof copyBigLog === 'function') window.copyBigLog = copyBigLog;
+if (typeof copySaveJSON === 'function') window.copySaveJSON = copySaveJSON;
+if (typeof cycleSemiRandomSide === 'function') window.cycleSemiRandomSide = cycleSemiRandomSide;
+if (typeof dbgAdvanceRound === 'function') window.dbgAdvanceRound = dbgAdvanceRound;
+if (typeof dbgFlipPiece === 'function') window.dbgFlipPiece = dbgFlipPiece;
+if (typeof dbgFlipStrategistByName === 'function') window.dbgFlipStrategistByName = dbgFlipStrategistByName;
+if (typeof dbgMovePieceTo === 'function') window.dbgMovePieceTo = dbgMovePieceTo;
+if (typeof dbgRecalcVP === 'function') window.dbgRecalcVP = dbgRecalcVP;
+if (typeof dbgRelayout === 'function') window.dbgRelayout = dbgRelayout;
+if (typeof dbgSetEmperor === 'function') window.dbgSetEmperor = dbgSetEmperor;
+if (typeof dbgSetRound === 'function') window.dbgSetRound = dbgSetRound;
+if (typeof dbgSetTurn === 'function') window.dbgSetTurn = dbgSetTurn;
+if (typeof dbgToggleTurn === 'function') window.dbgToggleTurn = dbgToggleTurn;
+if (typeof downloadBigLog === 'function') window.downloadBigLog = downloadBigLog;
+if (typeof downloadSaveJSON === 'function') window.downloadSaveJSON = downloadSaveJSON;
+if (typeof dropTroopOnExternal === 'function') window.dropTroopOnExternal = dropTroopOnExternal;
+if (typeof dropTroopOnPool === 'function') window.dropTroopOnPool = dropTroopOnPool;
+if (typeof dropTroopOnProvince === 'function') window.dropTroopOnProvince = dropTroopOnProvince;
+if (typeof expandAllRuleSections === 'function') window.expandAllRuleSections = expandAllRuleSections;
+if (typeof flipEmperor === 'function') window.flipEmperor = flipEmperor;
+if (typeof flipStrategist === 'function') window.flipStrategist = flipStrategist;
+if (typeof handleLoadFile === 'function') window.handleLoadFile = handleLoadFile;
+if (typeof handlePieceClick === 'function') window.handlePieceClick = handlePieceClick;
+if (typeof handleProvinceClick === 'function') window.handleProvinceClick = handleProvinceClick;
+if (typeof handleResetClick === 'function') window.handleResetClick = handleResetClick;
+if (typeof handleRoundIndicatorClick === 'function') window.handleRoundIndicatorClick = handleRoundIndicatorClick;
+if (typeof handleTargetClick === 'function') window.handleTargetClick = handleTargetClick;
+if (typeof handleTroopClick === 'function') window.handleTroopClick = handleTroopClick;
+if (typeof handleTroopPointerDown === 'function') window.handleTroopPointerDown = handleTroopPointerDown;
+if (typeof highlightKangCaoTargets === 'function') window.highlightKangCaoTargets = highlightKangCaoTargets;
+if (typeof layoutRegion === 'function') window.layoutRegion = layoutRegion;
+if (typeof nudgeScale === 'function') window.nudgeScale = nudgeScale;
+if (typeof onScaleSliderInput === 'function') window.onScaleSliderInput = onScaleSliderInput;
+if (typeof openGameRules === 'function') window.openGameRules = openGameRules;
+if (typeof openLoad === 'function') window.openLoad = openLoad;
+if (typeof openModeMenu === 'function') window.openModeMenu = openModeMenu;
+if (typeof openOnlineMenu === 'function') window.openOnlineMenu = openOnlineMenu;
+if (typeof openSave === 'function') window.openSave = openSave;
+if (typeof openSettings === 'function') window.openSettings = openSettings;
+if (typeof performReset === 'function') window.performReset = performReset;
+if (typeof refreshBigLogView === 'function') window.refreshBigLogView = refreshBigLogView;
+if (typeof reinitTroopStats === 'function') window.reinitTroopStats = reinitTroopStats;
+if (typeof relayoutAllRegions === 'function') window.relayoutAllRegions = relayoutAllRegions;
+if (typeof renderSaveTextarea === 'function') window.renderSaveTextarea = renderSaveTextarea;
+if (typeof renderSettings === 'function') window.renderSettings = renderSettings;
+if (typeof resetConfig === 'function') window.resetConfig = resetConfig;
+if (typeof resetLuckDebt === 'function') window.resetLuckDebt = resetLuckDebt;
+if (typeof resolveKangCaoSelection === 'function') window.resolveKangCaoSelection = resolveKangCaoSelection;
+if (typeof retreatInvaders === 'function') window.retreatInvaders = retreatInvaders;
+if (typeof rollDice === 'function') window.rollDice = rollDice;
+if (typeof rollKangCao === 'function') window.rollKangCao = rollKangCao;
+if (typeof rollMultipleDice === 'function') window.rollMultipleDice = rollMultipleDice;
+if (typeof scheduleAutoSave === 'function') window.scheduleAutoSave = scheduleAutoSave;
+if (typeof setLuckBase === 'function') window.setLuckBase = setLuckBase;
+if (typeof setLuckStrength === 'function') window.setLuckStrength = setLuckStrength;
+if (typeof stepRoundState === 'function') window.stepRoundState = stepRoundState;
+if (typeof toggleAIPause === 'function') window.toggleAIPause = toggleAIPause;
+if (typeof toggleCoordDebug === 'function') window.toggleCoordDebug = toggleCoordDebug;
+if (typeof togglePool === 'function') window.togglePool = togglePool;
+if (typeof toggleRoundBar === 'function') window.toggleRoundBar = toggleRoundBar;
+if (typeof toggleRuleLang === 'function') window.toggleRuleLang = toggleRuleLang;
+if (typeof toggleRuleSection === 'function') window.toggleRuleSection = toggleRuleSection;
+if (typeof toggleRuleText === 'function') window.toggleRuleText = toggleRuleText;
+if (typeof toggleSemiRandomEnabled === 'function') window.toggleSemiRandomEnabled = toggleSemiRandomEnabled;
+if (typeof toggleSettingsSection === 'function') window.toggleSettingsSection = toggleSettingsSection;
+if (typeof toggleTurn === 'function') window.toggleTurn = toggleTurn;
+if (typeof undoLastStep === 'function') window.undoLastStep = undoLastStep;
+if (typeof updateTroopStat === 'function') window.updateTroopStat = updateTroopStat;
+window.__gameRef = { get troopConfig(){ return troopConfig; }, get troopState(){ return troopState; }, get VALID_PROVINCE_ID_SET(){ return VALID_PROVINCE_ID_SET; } };
+
+
+/* ===== js/net.js ===== */
+
 (function(){
 'use strict';
 
@@ -7320,10 +7794,10 @@ function isTurnMode(){   return net.controlMode === 'turn'; }
 function setControlMode(mode){
     if (mode !== 'shared' && mode !== 'turn') return;
     net.controlMode = mode;
-    try { sessionStorage.setItem('caowei_ctrlMode', mode); } catch(e){}
+    try { sessionStorage.setItem('caowei_ctrlMode', mode); } catch(e){ console.warn('[net] ignored error:', e); }
     // Host informs guest
     if (net.isHost && net.conn && net.conn.open){
-        try { net.conn.send({ type:'CONTROL_MODE', mode }); } catch(e){}
+        try { net.conn.send({ type:'CONTROL_MODE', mode }); } catch(e){ console.warn('[net] ignored error:', e); }
     }
     // Refresh any open menu so the toggle reflects the new state
     if (window.openOnlineMenu && document.getElementById('__online_modal__') &&
@@ -7337,7 +7811,7 @@ function setControlMode(mode){
     try {
         const saved = sessionStorage.getItem('caowei_ctrlMode');
         if (saved === 'shared' || saved === 'turn') net.controlMode = saved;
-    } catch(e){}
+    } catch(e){ console.warn('[net] ignored error:', e); }
 })();
 /* Actions allowed regardless of turn state (utility only) */
 const ALWAYS_ALLOWED = [
@@ -7385,7 +7859,7 @@ function netToast(msg, color){
     el.style.color = color || '#7cff7c';
     el.style.borderColor = color || '#44ff88';
     clearTimeout(el._hide);
-    el._hide = setTimeout(()=>{ try{ el.remove(); }catch(e){} }, 2200);
+    el._hide = setTimeout(()=>{ try{ el.remove(); }catch(e){ console.warn('[net] ignored error:', e); } }, 2200);
 }
 
 function log(...a){ if (net.debug) console.log('[net]', ...a); }
@@ -7571,7 +8045,7 @@ NET_ACTIONS.forEach(name=>{
                    must not also trigger the province click handler. */
                 for (const arg of args){
                     if (arg && typeof arg === 'object' && typeof arg.stopPropagation === 'function'){
-                        try { arg.stopPropagation(); } catch(e){}
+                        try { arg.stopPropagation(); } catch(e){ console.warn('[net] ignored error:', e); }
                     }
                 }
             }
@@ -7598,6 +8072,13 @@ let _lastKangcaoSig = '';
 const _origApplyState = window.applyGameState;
 if (typeof _origApplyState === 'function'){
     window.applyGameState = function(state){
+        if (state && typeof state === 'object'){
+            const ref = window.__gameRef;
+            if (ref){
+                const check = validateGameState(state, ref.troopConfig, ref.VALID_PROVINCE_ID_SET);
+                if (!check.ok) console.warn('[net] remote state validation warnings:', check.errors);
+            }
+        }
         _origApplyState.apply(this, arguments);
         // Re-run highlight algorithm if 抗曹 is active and the dice values changed
         if (state && state._kangcaoActive){
@@ -7726,7 +8207,7 @@ net.createRoom = function(){
     net.roomCode = code;
     net.isHost = true;
     net.isGuest = false;
-    try { sessionStorage.setItem('caowei_net', JSON.stringify({ roomCode:code, role:'host' })); } catch(e){}	
+    try { sessionStorage.setItem('caowei_net', JSON.stringify({ roomCode:code, role:'host' })); } catch(e){ console.warn('[net] ignored error:', e); }	
     const peerId = 'caowei-online-' + code;
 
     showModal(`<h2 style="color:#FFD700;margin:0 0 14px;">🌐 建立房間中…</h2><p style="color:#888;font-size:13px;">正在與伺服器連線…</p>`);
@@ -7746,7 +8227,7 @@ net.createRoom = function(){
     });
 
     net.peer.on('connection', (c)=>{
-        if (net.conn && net.conn.open){ try{c.close();}catch(e){} return; }
+        if (net.conn && net.conn.open){ try{c.close();}catch(e){ console.warn('[net] ignored error:', e); } return; }
         net.conn = c;
         c.on('open', ()=>{
             c.send({ type:'HELLO', name: net.myName || '房主' });
@@ -7821,7 +8302,7 @@ net.createRoom = function(){
         console.error('[net] peer error', err);
         showModal(`<h2 style="color:#ff8080;">連線錯誤</h2><p style="color:#aaa;font-size:13px;">${err.message||err.type||'未知錯誤'}</p><button onclick="window.__net.leave()" style="margin-top:12px;padding:8px 20px;background:#444;color:#fff;border:1px solid #666;border-radius:6px;cursor:pointer;font-family:inherit;">關閉</button>`);
     });
-    net.peer.on('disconnected', ()=>{ try{ net.peer.reconnect(); }catch(e){} });
+    net.peer.on('disconnected', ()=>{ try{ net.peer.reconnect(); }catch(e){ console.warn('[net] ignored error:', e); } });
 };
 
 /* ---------- guest: join room ---------- */
@@ -7833,7 +8314,7 @@ net.joinRoom = function(prefilledCode){
     net.roomCode = code;
     net.isGuest = true;
     net.isHost = false;
-    try { sessionStorage.setItem('caowei_net', JSON.stringify({ roomCode:code, role:'guest' })); } catch(e){}	
+    try { sessionStorage.setItem('caowei_net', JSON.stringify({ roomCode:code, role:'guest' })); } catch(e){ console.warn('[net] ignored error:', e); }	
 
     showModal(`<h2 style="color:#FFD700;margin:0 0 14px;">🌐 連線中…</h2><p style="color:#888;font-size:13px;">正在加入房間 <b style="font-family:monospace;letter-spacing:3px;">${code}</b></p>`);
 
@@ -7893,7 +8374,7 @@ net.joinRoom = function(prefilledCode){
             // ★ NEW: host changed the control mode
             if (data.type==='CONTROL_MODE'){
                 net.controlMode = data.mode === 'turn' ? 'turn' : 'shared';
-                try { sessionStorage.setItem('caowei_ctrlMode', net.controlMode); } catch(e){}
+                try { sessionStorage.setItem('caowei_ctrlMode', net.controlMode); } catch(e){ console.warn('[net] ignored error:', e); }
                 netToast('🎮 房主已切換為：' + (net.controlMode === 'shared' ? '自由操作' : '輪流操作'), '#ffd700');
                 // Refresh menu if open
                 if (window.openOnlineMenu && document.getElementById('__online_modal__') &&
@@ -7918,19 +8399,19 @@ net.joinRoom = function(prefilledCode){
         const msg = err.type==='peer-unavailable' ? `找不到房間「${code}」` : (err.message||err.type||'未知錯誤');
         showModal(`<h2 style="color:#ff8080;">連線失敗</h2><p style="color:#aaa;font-size:13px;">${msg}</p><button onclick="window.__net.leave()" style="margin-top:12px;padding:8px 20px;background:#444;color:#fff;border:1px solid #666;border-radius:6px;cursor:pointer;font-family:inherit;">關閉</button>`);
     });
-    net.peer.on('disconnected', ()=>{ try{ net.peer.reconnect(); }catch(e){} });
+    net.peer.on('disconnected', ()=>{ try{ net.peer.reconnect(); }catch(e){ console.warn('[net] ignored error:', e); } });
 };
 
 /* ---------- leave ---------- */
 net.leave = function(){
-    if (net.conn && net.conn.open){ try{ net.conn.send({ type:'LEAVE' }); }catch(e){} }
-    if (net.conn){ try{ net.conn.close(); }catch(e){} net.conn=null; }
-    if (net.peer){ try{ net.peer.destroy(); }catch(e){} net.peer=null; }	
+    if (net.conn && net.conn.open){ try{ net.conn.send({ type:'LEAVE' }); }catch(e){ console.warn('[net] ignored error:', e); } }
+    if (net.conn){ try{ net.conn.close(); }catch(e){ console.warn('[net] ignored error:', e); } net.conn=null; }
+    if (net.peer){ try{ net.peer.destroy(); }catch(e){ console.warn('[net] ignored error:', e); } net.peer=null; }	
     net.isHost = net.isGuest = false;
     net.roomCode = net.remoteName = null;
     _lastKangcaoSig = '';
     net._pending.clear();	
-    try { sessionStorage.removeItem('caowei_net'); } catch(e){}	
+    try { sessionStorage.removeItem('caowei_net'); } catch(e){ console.warn('[net] ignored error:', e); }	
     hideModal();
 };
 
@@ -7999,26 +8480,27 @@ function ensureName(){
     const n = prompt('請輸入你的名稱（顯示給對手）:', '玩家');
     if (!n) return false;
     net.myName = n.slice(0, 12);
-    try { localStorage.setItem('caowei_myname', net.myName); } catch(e){}
+    try { localStorage.setItem('caowei_myname', net.myName); } catch(e){ console.warn('[net] ignored error:', e); }
     return true;
 }
 /* Offer to rejoin if a session was interrupted */
 (function(){
     let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem('caowei_net') || 'null'); } catch(e){}
+    try { saved = JSON.parse(sessionStorage.getItem('caowei_net') || 'null'); } catch(e){ console.warn('[net] ignored error:', e); }
     if (!saved || !saved.roomCode) return;
     if (saved.role === 'guest') {
         setTimeout(()=>{
             if (confirm('偵測到未結束的線上對戰（房間 ' + saved.roomCode + '）。要重新加入嗎？')) {
                 net.joinRoom(saved.roomCode);
             } else {
-                try { sessionStorage.removeItem('caowei_net'); } catch(e){}
+                try { sessionStorage.removeItem('caowei_net'); } catch(e){ console.warn('[net] ignored error:', e); }
             }
         }, 400);
     }
 })();
 log('online patch loaded ✔');
 })();
+
 </script>
 </body>
 </html>
