@@ -158,26 +158,120 @@ let aiRunning = false;
 let aiPaused = false;
 let aiAwaitingAdvance = false;     // ★ ADD THIS
 
+function hasAnyAI(){
+  return modeConfig.cao === 'ai' || modeConfig.anti === 'ai';
+}
+
+function updateAIStatusBar(){
+  const bar = document.getElementById('ai-status-bar');
+  if(!bar) return;
+  const anyAI = hasAnyAI();
+  const onlineActive = (typeof net !== 'undefined' && (net.isHost || net.isGuest));
+  if(!anyAI || onlineActive){
+    bar.style.display = 'none';
+    return;
+  }
+  bar.style.display = 'flex';
+  const textEl = document.getElementById('ai-status-text');
+  const sidesEl = document.getElementById('ai-status-sides');
+  const pauseBtn = document.getElementById('ai-bar-pause-btn');
+  const stepBtn = document.getElementById('ai-bar-step-btn');
+  const advBtn = document.getElementById('ai-bar-advance-btn');
+
+  const caoLabel = modeConfig.cao === 'ai' ? 'AI' : '玩家';
+  const antiLabel = modeConfig.anti === 'ai' ? 'AI' : '玩家';
+  if(sidesEl) sidesEl.textContent = `曹操：${caoLabel} ｜ 反曹：${antiLabel}`;
+
+  bar.classList.remove('is-human-turn', 'is-ai-thinking', 'is-ai-paused');
+  const currentSide = (typeof sideOfPlayerTurn === 'function') ? sideOfPlayerTurn() : 'cao';
+  const sideLabel = currentSide === 'cao' ? '曹操方' : '反曹方';
+  const isAITurn = modeConfig[currentSide] === 'ai';
+
+  if(typeof gameOver !== 'undefined' && gameOver){
+    if(textEl) textEl.textContent = '對局已結束';
+  } else if(aiPaused){
+    bar.classList.add('is-ai-paused');
+    if(textEl) textEl.textContent = `AI 已暫停（目前：${sideLabel}）`;
+  } else if(aiAwaitingAdvance && isAITurn){
+    bar.classList.add('is-human-turn');
+    if(textEl) textEl.textContent = `AI（${sideLabel}）本回已行動，請推進回合`;
+  } else if(isAITurn){
+    bar.classList.add('is-ai-thinking');
+    if(textEl) textEl.textContent = (typeof gameStarted !== 'undefined' && !gameStarted)
+      ? `準備就緒：${sideLabel} AI 先手`
+      : `AI 思考中（${sideLabel}）…`;
+  } else {
+    bar.classList.add('is-human-turn');
+    if(textEl) textEl.textContent = `輪到你操作（${sideLabel}）`;
+  }
+
+  if(pauseBtn){
+    pauseBtn.textContent = aiPaused ? '▶ 繼續 AI' : '⏸ 暫停 AI';
+  }
+  if(stepBtn){
+    stepBtn.style.display = (isAITurn && !aiAwaitingAdvance && !(typeof gameOver !== 'undefined' && gameOver)) ? '' : 'none';
+  }
+  if(advBtn){
+    advBtn.style.display = (aiAwaitingAdvance && !(typeof gameOver !== 'undefined' && gameOver)) ? '' : 'none';
+  }
+}
+
 function updateAIPauseButton(){
   const btn = document.getElementById('ai-pause-btn');
-  if(!btn) return;
-  const isAIVAI = (modeConfig.cao === 'ai' && modeConfig.anti === 'ai');
-  btn.style.display = isAIVAI ? '' : 'none';
-  if(aiPaused){
-    btn.innerHTML = '▶<br>繼續';
-    btn.style.background = 'linear-gradient(180deg,#2a5a2a,#1a3a1a)';
-    btn.style.borderColor = '#44ff88';
-  } else {
-    btn.innerHTML = '⏸<br>暫停';
-    btn.style.background = '';
-    btn.style.borderColor = '';
+  if(btn){
+    const anyAI = hasAnyAI();
+    btn.style.display = anyAI ? '' : 'none';
+    if(aiPaused){
+      btn.innerHTML = '▶<br>繼續';
+      btn.style.background = 'linear-gradient(180deg,#2a5a2a,#1a3a1a)';
+      btn.style.borderColor = '#44ff88';
+    } else {
+      btn.innerHTML = '⏸<br>暫停';
+      btn.style.background = '';
+      btn.style.borderColor = '';
+    }
   }
+  updateAIStatusBar();
 }
 
 function toggleAIPause(){
   aiPaused = !aiPaused;
   updateAIPauseButton();
   if(!aiPaused) scheduleAICheck();
+}
+
+function stepAIOnce(){
+  if(typeof gameOver !== 'undefined' && gameOver) return;
+  if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
+  if(!gameStarted) markGameStarted();
+  const side = sideOfPlayerTurn();
+  if(modeConfig[side] !== 'ai'){
+    if(typeof showToast === 'function') showToast('目前輪到玩家操作');
+    return;
+  }
+  if(aiRunning) return;
+  aiRunning = true;
+  updateAIStatusBar();
+  try {
+    aiTakeTurn();
+  } catch(e) {
+    console.error('[AI] stepAIOnce failed:', e);
+    if(typeof showToast === 'function') showToast('AI 執行失敗：' + (e && e.message ? e.message : e));
+  } finally {
+    aiRunning = false;
+    updateAIStatusBar();
+  }
+}
+
+function applyModePreset(preset){
+  if(preset === 'single-cao'){ modeConfig.cao = 'human'; modeConfig.anti = 'ai'; }
+  else if(preset === 'single-anti'){ modeConfig.cao = 'ai'; modeConfig.anti = 'human'; }
+  else if(preset === 'local-pvp'){ modeConfig.cao = 'human'; modeConfig.anti = 'human'; }
+  else if(preset === 'ai-vs-ai'){ modeConfig.cao = 'ai'; modeConfig.anti = 'ai'; }
+  else return;
+  aiPaused = false;
+  updateAIPauseButton();
+  if(typeof openModeMenu === 'function') openModeMenu();
 }
 
 function setMode(side, type){
@@ -192,8 +286,10 @@ function setMode(side, type){
 function startModeGame(){
   if (typeof hideOnlineModal === 'function') hideOnlineModal();
   aiPaused = false;
+  aiAwaitingAdvance = false;
   updateAIPauseButton();
   if (!gameStarted) markGameStarted();
+  updateAIStatusBar();
   scheduleAICheck();
 }
 
@@ -450,6 +546,7 @@ function maybeRunAI(){
     setTimeout(maybeRunAI, 120);
     return;
   }
+  updateAIStatusBar();
   if(aiPaused) return;
   if(!gameStarted || gameOver) return;
   if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
@@ -457,11 +554,13 @@ function maybeRunAI(){
   const side = sideOfPlayerTurn();
   if(modeConfig[side] !== 'ai') return;
   aiRunning = true;
+  updateAIStatusBar();
   setTimeout(() => {
     try { aiTakeTurn(); }
     catch(e){ console.error('[AI]', e); }
     finally {
       aiRunning = false;
+      updateAIStatusBar();
       // Always come back for the next step
       setTimeout(maybeRunAI, 120);
     }
@@ -1506,6 +1605,12 @@ function rollDice(el){
         ? semiRandomDieRoll(sideToUse)                       // ★ semi-random
         : Math.floor(Math.random() * 6) + 1;                 // ★ plain random
       el.dataset.rolling = 'false';
+      if (typeof window.__onBottomDieRolled === 'function') {
+        const allDice = Array.from(document.querySelectorAll('.dice'));
+        const idx = allDice.indexOf(el);
+        const val = parseInt(el.dataset.value, 10);
+        if (idx >= 0 && Number.isFinite(val)) window.__onBottomDieRolled(idx, val);
+      }
     }
   }
   fl();
@@ -1526,7 +1631,7 @@ let kangCaoSelectionActive = false;
 
 function rollKangCao(){
   markGameStarted();
-  document.getElementById('kangcao-btn').classList.remove('needs-roll','reroll-cao','reroll-anti');
+  { const _b = document.getElementById('kangcao-btn'); if (_b) _b.classList.remove('needs-roll','reroll-cao','reroll-anti'); }
   // Clear any prior 抗曹 selection so the re-roll starts fresh
   if(selectedPiece){ selectedPiece.classList.remove('highlighted'); selectedPiece = null; }
   clearKangCaoGlowState();
@@ -1541,13 +1646,13 @@ function rollKangCao(){
   }
   rollDice(die1); rollDice(die2);
   const btn=document.getElementById('kangcao-btn');
-  btn.innerHTML='抗曹<br>判定<br>…';
+  if (btn) btn.innerHTML='抗曹<br>判定<br>…';
   const check=setInterval(()=>{
     if(die1.dataset.rolling!=='true' && die2.dataset.rolling!=='true'){
       clearInterval(check);
       const v1 = parseInt(die1.dataset.value);
       const v2 = parseInt(die2.dataset.value);
-      btn.innerHTML='抗曹<br>判定<br>'+v1+' · '+v2;
+      if (btn) btn.innerHTML='抗曹<br>判定<br>'+v1+' · '+v2;
       // Highlight only factions whose dice-icon value matches either die
       highlightKangCaoTargets(v1, v2);
       scheduleAutoSave();
@@ -1630,11 +1735,12 @@ function glowZhengZhaoTargets(faction){
 }
 
 function highlightKangCaoTargets(d1, d2){
-  kangCaoSelectionActive = true;
+  // Legacy non-popup board/strategist glow disabled in v1.11 (handled by closable 抗曹判定 pop-out)
   document.querySelectorAll('.kangcao-target').forEach(el => el.classList.remove('kangcao-target'));
   document.querySelectorAll('.kangcao-picked').forEach(el => el.classList.remove('kangcao-picked'));
   document.querySelectorAll('.kangcao-strat-cao, .kangcao-strat-anti').forEach(el => el.classList.remove('kangcao-strat-cao','kangcao-strat-anti'));
   kangCaoPickedPiece = null;
+  return;
   const kcBtnFresh = document.getElementById('kangcao-btn');
   if (kcBtnFresh) kcBtnFresh.classList.remove('reroll-cao','reroll-anti');
 
@@ -1767,6 +1873,10 @@ function highlightKangCaoTargets(d1, d2){
   if(board) board.classList.remove('game-live');
 }
 
+window.__forceResolveKangCaoPiece = function(piece){
+  kangCaoSelectionActive = true;
+  return resolveKangCaoSelection(piece);
+};
 function resolveKangCaoSelection(el){
   if(!kangCaoSelectionActive) return false;
   kangCaoSelectionActive = false;
@@ -2099,7 +2209,8 @@ function advanceRoundState(fromAuto){
   }
   updateIndicator();
   if(newRound && score >= CONFIG.kangcaoThreshold){
-    document.getElementById('kangcao-btn').classList.add('needs-roll');
+    { const _b = document.getElementById('kangcao-btn'); if (_b) _b.classList.add('needs-roll'); }
+    if (typeof window.__openKangCaoUI === 'function') window.__openKangCaoUI('round');
   }
   scheduleAutoSave();
   scheduleAICheck();
@@ -2136,6 +2247,7 @@ function autoFlipStrategists(){document.querySelectorAll('.strategist-row .strat
 function autoFlipEmperor(){const e=document.getElementById('emperor-piece');if(e)e.classList.remove('flipped');}
 
 function updateIndicator(){
+  if (typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
   const ind=document.getElementById('round-indicator');
 
   ind.classList.remove('cao','anti-cao');
@@ -2303,10 +2415,11 @@ function eliminateFaction(faction){
   if(strat) elimContent.appendChild(strat);
   const diplo=document.querySelector('.chess-piece.piece-'+faction);
   if(diplo) elimContent.appendChild(diplo);
-  document.getElementById('kangcao-btn').classList.add('needs-roll');
+  { const _b = document.getElementById('kangcao-btn'); if (_b) _b.classList.add('needs-roll'); }
   updateDiploHeights();
   recalcVP();
   updateRecoveryBadgeSizes();
+  if (typeof window.__openKangCaoUI === 'function') window.__openKangCaoUI('elimination', faction);
 }
 
 let selectedPiece=null;
@@ -2530,8 +2643,9 @@ function layoutRegion(provinceId){
     w.style.setProperty('--drag-y', '0px');
     w.style.setProperty('--offset-x', pos.offX + 'px');
     w.style.setProperty('--offset-y', pos.offY + 'px');
+    w.style.setProperty('--piece-scale', String(result.pieceScale));
     const piece = w.querySelector('.troop-piece');
-    if(piece) piece.style.setProperty('--piece-scale', String(result.pieceScale));
+    if(piece) piece.style.removeProperty('--piece-scale');
   }
 }
 
@@ -2595,7 +2709,7 @@ function updateTroopRotation(id){
 }
 
 function changeTroopHp(id,amount,e){
-  e.stopPropagation();
+  if (e && e.stopPropagation) e.stopPropagation();
   const st=troopState[id];
   if(st.location==='recovering'||st.location==='available'||st.location==='external'||st.location==='eliminated')return;
   const newHp=st.hp+amount;
@@ -2677,6 +2791,7 @@ function processRecovery(round){
 }
 
 function recalcVP(){
+  if (typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
   if(!document.getElementById('auto-vp').checked)return;
   // ★ NEW: Freeze VP display while a battle is in progress
   if(typeof pendingBattle !== 'undefined' && pendingBattle){
@@ -3213,9 +3328,17 @@ function registerPendingBattle(targetId, originId, invaderFaction, newInvaderIds
   }
   showRetreatButton();
   scheduleAutoSave();
+  // Auto-open Battle UI when human is participating (skip pure AI-vs-AI autoplay)
+  const isPureAI = (typeof modeConfig !== 'undefined' && modeConfig.cao === 'ai' && modeConfig.anti === 'ai');
+  if (!isPureAI && typeof window.openBattleUI === 'function'){
+    setTimeout(() => { if (pendingBattle) window.openBattleUI(pendingBattle); }, 80);
+  }
 }
 
 function showRetreatButton(){
+  // Retreat button now lives solely inside the Battle UI panel.
+  document.querySelectorAll('.retreat-btn').forEach(b => b.remove());
+  return;
   if (!pendingBattle) return;
   document.querySelectorAll('.retreat-btn').forEach(b => b.remove());
   const targetEl = document.getElementById(pendingBattle.targetProvince);
@@ -3568,6 +3691,7 @@ function markGameStarted(){
   if(score >= CONFIG.kangcaoThreshold){
     const kc = document.getElementById('kangcao-btn');
     if(kc) kc.classList.add('needs-roll');
+    if (typeof window.__openKangCaoUI === 'function') window.__openKangCaoUI('round');
     // Do NOT activate general auras — wait for the roll AND the faction pick.
   } else {
     // No roll needed → go straight into 行動步驟
@@ -3668,8 +3792,7 @@ function performReset(){
     p.classList.remove('flipped');
     p.style.display='';
   });
-  document.getElementById('kangcao-btn').classList.remove('needs-roll');
-  document.getElementById('kangcao-btn').innerHTML='抗曹<br>判定';
+  { const _b = document.getElementById('kangcao-btn'); if (_b) { _b.classList.remove('needs-roll'); _b.innerHTML='抗曹<br>判定'; } }
   fallenFactions.clear();
   for(const id in troopState) delete troopState[id];
   selectedTroops=[];
@@ -3716,8 +3839,10 @@ function captureGameState(){
     strategists:{},
     emperorFlipped:false,
     recoveryBadges:{},
-    kangcaoNeedsRoll:document.getElementById('kangcao-btn').classList.contains('needs-roll'),
-    kangcaoLabel:document.getElementById('kangcao-btn').innerHTML,
+    kangcaoNeedsRoll:!!(document.getElementById('kangcao-btn') && document.getElementById('kangcao-btn').classList.contains('needs-roll')),
+    kangcaoLabel:document.getElementById('kangcao-btn') ? document.getElementById('kangcao-btn').innerHTML : '抗曹<br>判定',
+    kangcaoUIState:typeof window.__getKangCaoSyncState === 'function' ? window.__getKangCaoSyncState() : null,
+    battleUIState:typeof window.__getBattleSyncState === 'function' ? window.__getBattleSyncState() : null,
     currentScale:displayScale,
     autoVp:document.getElementById('auto-vp').checked,
     autoTurn:document.getElementById('auto-turn').checked,
@@ -3957,6 +4082,12 @@ function applyGameState(state){
     else kc.classList.remove('needs-roll');
     if(state.kangcaoLabel) kc.innerHTML=state.kangcaoLabel;
     else kc.innerHTML='抗曹<br>判定';
+  }
+  if(typeof window.__applyKangCaoSyncState === 'function' && 'kangcaoUIState' in state){
+    window.__applyKangCaoSyncState(state.kangcaoUIState || null);
+  }
+  if(typeof window.__applyBattleSyncState === 'function' && 'battleUIState' in state){
+    window.__applyBattleSyncState(state.battleUIState || null);
   }
 
   // Restore pool collapse state
@@ -5436,10 +5567,16 @@ if(document.readyState === 'loading'){
 }
 window.addEventListener('resize', () => {
   const rb = document.getElementById('round-bar');
-  if(!rb) return;
-  const s = (typeof currentScale === 'number' && currentScale > 0) ? currentScale : 1;
-  const cap = Math.max(200, Math.round((window.innerHeight - 20) / s));
-  rb.style.height = Math.min(950, cap) + 'px';
+  if(rb){
+    const s = (typeof currentScale === 'number' && currentScale > 0) ? currentScale : 1;
+    const cap = Math.max(200, Math.round((window.innerHeight - 20) / s));
+    rb.style.height = Math.min(950, cap) + 'px';
+  }
+  if(typeof updateIndicator === 'function'){
+    updateIndicator();
+    requestAnimationFrame(() => updateIndicator());
+    setTimeout(updateIndicator, 80);
+  }
 });
 
 // Expose UI handlers & network-relayed actions for HTML event attributes and net.js
@@ -5524,4 +5661,11 @@ if (typeof toggleSettingsSection === 'function') window.toggleSettingsSection = 
 if (typeof toggleTurn === 'function') window.toggleTurn = toggleTurn;
 if (typeof undoLastStep === 'function') window.undoLastStep = undoLastStep;
 if (typeof updateTroopStat === 'function') window.updateTroopStat = updateTroopStat;
-window.__gameRef = { get troopConfig(){ return troopConfig; }, get troopState(){ return troopState; }, get VALID_PROVINCE_ID_SET(){ return VALID_PROVINCE_ID_SET; } };
+if (typeof setMode === 'function') window.setMode = setMode;
+if (typeof startModeGame === 'function') window.startModeGame = startModeGame;
+if (typeof applyModePreset === 'function') window.applyModePreset = applyModePreset;
+if (typeof stepAIOnce === 'function') window.stepAIOnce = stepAIOnce;
+if (typeof updateAIStatusBar === 'function') window.updateAIStatusBar = updateAIStatusBar;
+if (typeof advanceRoundState === 'function') window.advanceRoundState = advanceRoundState;
+if (typeof scheduleAICheck === 'function') window.scheduleAICheck = scheduleAICheck;
+window.__gameRef = { get troopConfig(){ return troopConfig; }, get troopState(){ return troopState; }, get modeConfig(){ return modeConfig; }, get FC(){ return FC; }, get VALID_PROVINCE_ID_SET(){ return VALID_PROVINCE_ID_SET; } };

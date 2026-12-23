@@ -77,7 +77,7 @@ const troopConfig={
   zhangfei:{name:['張','飛'],maxHp:1,combat:5,startProvince:'region-pei',faction:'liubei'},
   huangzhong:{name:['黃','忠'],maxHp:2,combat:4,startProvince:'available',faction:'liubiao'},
   caimao:{name:['蔡','瑁'],maxHp:4,combat:2,startProvince:'region-xiangyang',faction:'liubiao'},
-  huangzhu:{name:['黃','祖'],maxHp:2,combat:4,startProvince:'region-anfeng',faction:'liubiao'},
+  huangzhu:{name:['黃','祖'],maxHp:4,combat:2,startProvince:'region-anfeng',faction:'liubiao'},
   ganning:{name:['甘','寧'],maxHp:3,combat:3,startProvince:'region-anfeng',faction:'liubiao'},
   zhangxiu_troop:{name:['張','繡'],maxHp:4,combat:3,startProvince:'region-nanyang',faction:'zhangxiu'},
   hucheer:{name:['胡','車','兒'],maxHp:1,combat:4,startProvince:'region-nanyang',faction:'zhangxiu'},
@@ -110,6 +110,15 @@ const FORBIDDEN_RECTS={
   'region-huainan':[{x:350,y:0,w:250,h:100}],
   'region-yingchuan':[{x:0,y:125,w:125,h:125}]
 };
+
+export const FACTION_DICE_MAP = Object.freeze({
+  liubei: 1,
+  liubiao: 2,
+  zhangxiu: 3,
+  zhangyang: 4,
+  yuanshu: 5,
+  lvbu: 6
+});
 
 export const ALL_PROVINCE_IDS = Object.keys(PROVINCE_POLYGONS);
 export const VALID_PROVINCE_ID_SET = new Set(ALL_PROVINCE_IDS);

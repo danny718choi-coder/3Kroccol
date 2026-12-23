@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.1a</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.14</title>
 <!-- __INLINE_CSS__ -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -26,6 +26,22 @@
 	<button class="roll-btn util-btn" id="ai-pause-btn" onclick="toggleAIPause()" style="display:none;">⏸<br>暫停</button>
   </div>
 </div>
+
+<!-- ============ SINGLE-PLAYER / AI STATUS BAR ============ -->
+<div class="ai-status-bar" id="ai-status-bar" style="display:none;">
+  <div class="ai-status-left">
+    <span class="ai-status-dot" id="ai-status-dot"></span>
+    <span class="ai-status-text" id="ai-status-text">單人模式就緒</span>
+    <span class="ai-status-sides" id="ai-status-sides"></span>
+  </div>
+  <div class="ai-status-actions">
+    <button class="ai-bar-btn" id="ai-bar-pause-btn" onclick="toggleAIPause()">⏸ 暫停 AI</button>
+    <button class="ai-bar-btn" id="ai-bar-step-btn" onclick="stepAIOnce()">⚡ 執行 AI</button>
+    <button class="ai-bar-btn" id="ai-bar-advance-btn" onclick="advanceRoundState()" style="display:none;">⏭ 推進回合</button>
+    <button class="ai-bar-btn subtle" onclick="openModeMenu()">⚙ 切換模式</button>
+  </div>
+</div>
+
 
 <div class="status-row" id="status-row">
 
@@ -68,7 +84,7 @@
   <div class="rule-body" id="rule-body-simple">
     <div>1. 抗曹判定：需要曹方資源 ≥ 6</div>
     <div>2. 行動步驟：雙方輪流行動三次，拉攏、出征或徵召</div>
-    <div>3. 結束步驟：翻回謀士、立場及獻帝，曹方資源 ≥ 6 下回合後手否則先手</div>
+    <div>3. 結束步驟：翻回棋子，曹方資源 ≤ 6 下回合後手</div>
   </div>
   <div class="rule-body" id="rule-body-full" style="display:none">
     <div>1. 抗曹判定：需要曹操方資源點 ≥ 6</div>
@@ -518,8 +534,8 @@
 <div class="piece-area">
 <div class="chess-piece piece-liubei" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>劉</span><span>備</span><div class="dice-icon" data-dice="1"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>劉</span><span>備</span></div><div class="dice-icon" data-dice="1"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
 <div class="chess-piece piece-liubiao" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>劉</span><span>表</span><div class="dice-icon" data-dice="2"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>劉</span><span>表</span></div><div class="dice-icon" data-dice="2"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
-<div class="chess-piece piece-zhangxiu" id="piece-zhangxiu" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>張</span><span>繡</span><div class="dice-icon" data-dice="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>張</span><span>繡</span></div><div class="dice-icon" data-dice="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
-<div class="chess-piece piece-zhangyang" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>張</span><span>揚</span><div class="dice-icon" data-dice="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>張</span><span>揚</span></div><div class="dice-icon" data-dice="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+<div class="chess-piece piece-zhangxiu" id="piece-zhangxiu" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>張</span><span>繡</span><div class="dice-icon" data-dice="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>張</span><span>繡</span></div><div class="dice-icon" data-dice="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
+<div class="chess-piece piece-zhangyang" onclick="handlePieceClick(this, event)"><div class="chess-inner"><div class="chess-front"><span>張</span><span>揚</span><div class="dice-icon" data-dice="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><div class="chess-back"><div class="back-text-bg"><span>張</span><span>揚</span></div><div class="dice-icon" data-dice="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div></div></div>
 </div>
 <div class="bottom-text black">回合結束翻回正面</div></div>
 <div class="diplo-spacer-large" onclick="handleTargetClick('content-fancao')"></div>
@@ -566,7 +582,6 @@
       <div class="dice" onclick="rollDice(this)" data-value="1"><div class="dice-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
     </div>
     <button class="roll-btn" onclick="rollMultipleDice(4)">擲4</button>
-    <button class="roll-btn util-btn" id="kangcao-btn" onclick="rollKangCao()">抗曹<br>判定</button>
   </div>
 </div>
 
@@ -674,5 +689,40 @@
 </div>
 
 <!-- __INLINE_JS__ -->
+
+<!-- ============ BATTLE UI MODAL (v1.3 — Rule 10.2.3 & 11) ============ -->
+<div class="battle-modal" id="battle-modal" style="display:none;">
+  <div class="battle-panel">
+    <div class="battle-banner" id="battle-banner">準備戰鬥…</div>
+    <div class="battle-columns">
+      <div class="battle-col" id="battle-attackers"></div>
+      <div class="battle-vs">VS</div>
+      <div class="battle-col" id="battle-defenders"></div>
+    </div>
+    <div class="battle-footer">
+      <div class="battle-footer-left">
+        <button class="battle-retreat-btn" id="battle-retreat-btn" onclick="handleBattleRetreat()">撤退</button>
+        <button class="battle-action-btn primary" id="battle-close-btn" onclick="closeBattleUI()" style="display:none;">結束戰鬥</button>
+        <div class="battle-strat-area" id="battle-strat-area"></div>
+      </div>
+      <div class="battle-dice-area" id="battle-dice-area"></div>
+    </div>
+  </div>
+</div>
+
+<div class="kangcao-modal" id="kangcao-modal" style="display:none;">
+  <div class="kangcao-panel">
+    <div class="kangcao-header" id="kangcao-header">
+      <div class="kangcao-title" id="kangcao-title">抗曹判定</div>
+      <button class="kangcao-close-btn" onclick="closeKangCaoUI()" title="關閉視窗（保留給玩家手動操作）">✕</button>
+    </div>
+    <div class="kangcao-message" id="kangcao-message"></div>
+    <div class="kangcao-dice-area" id="kangcao-dice-area"></div>
+    <div class="kangcao-choices" id="kangcao-choices"></div>
+    <div class="kangcao-strats" id="kangcao-strats"></div>
+    <div class="kangcao-footer" id="kangcao-footer-actions"></div>
+  </div>
+</div>
+
 </body>
 </html>

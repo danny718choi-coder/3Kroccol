@@ -73,18 +73,20 @@
 #region-huainan{width:600px;height:350px;top:600px;left:850px}
 #patch-huainan-top{top:600px;left:850px;width:350px}
 #patch-huainan-bottom{top:945px;left:850px;width:600px}
-#label-huainan{top:775px;left:1110px;transform:translate(-50%,-50%)}
+#label-huainan{top:735px;left:1060px;transform:translate(-50%,-50%)}
 #region-qiao{width:300px;height:400px;top:200px;left:650px}
 #patch-qiao{top:200px;left:950px;height:400px}
 #region-pei{width:250px;height:400px;top:200px;left:950px}
 #label-qiao{top:346px;left:800px;transform:translate(-50%,-50%)}
 #label-pei{top:400px;left:1075px;transform:translate(-50%,-50%)}
-.troop-wrapper{width:110px;height:110px;position:absolute;top:50%;left:50%;transform:translate(calc(-50% + var(--offset-x,0px) + var(--drag-x,0px)),calc(-50% + var(--offset-y,0px) + var(--drag-y,0px)));z-index:15;pointer-events:auto}
-.troop-wrapper.in-pool{position:relative;top:auto;left:auto;transform:translate(var(--drag-x,0px),var(--drag-y,0px));display:inline-block}
+.troop-wrapper{width:110px;height:110px;position:absolute;top:50%;left:50%;transform:translate(calc(-50% + var(--offset-x,0px) + var(--drag-x,0px)),calc(-50% + var(--offset-y,0px) + var(--drag-y,0px))) scale(var(--piece-scale,1));transform-origin:center center;z-index:15;pointer-events:auto}
+.troop-wrapper.in-pool{--piece-scale:1!important;position:relative;top:auto;left:auto;transform:translate(var(--drag-x,0px),var(--drag-y,0px));display:inline-block}
 .troop-wrapper.in-pool .troop-buttons{display:none}
+.troop-wrapper:hover{z-index:30}
 .troop-wrapper.dragging{z-index:1000!important;pointer-events:none!important;transition:none!important}
+.map-region:hover{z-index:25}
 .map-region.has-dragging{z-index:9998;overflow:visible}
-.troop-piece{width:110px;height:110px;cursor:grab;border-radius:8px;background-color:var(--p-outer,#3385ff);border:3px solid var(--p-border,#374151);transition:transform .4s ease,box-shadow .3s ease;box-sizing:border-box;display:flex;justify-content:center;align-items:center;position:relative;z-index:2;transform:rotate(var(--rotation,0deg)) scale(var(--piece-scale,1));user-select:none}
+.troop-piece{width:110px;height:110px;cursor:grab;border-radius:8px;background-color:var(--p-outer,#3385ff);border:3px solid var(--p-border,#374151);transition:transform .4s ease,box-shadow .3s ease;box-sizing:border-box;display:flex;justify-content:center;align-items:center;position:relative;z-index:2;transform:rotate(var(--rotation,0deg));user-select:none}
 .troop-wrapper.dragging .troop-piece{cursor:grabbing}
 .troop-piece.highlighted{box-shadow:0 0 0 10px rgba(255,255,0,.5)}
 .troop-inner{width:79px;height:79px;background-color:var(--p-inner,#99ddff);border:2px solid var(--p-border,#3385ff);border-radius:4px;position:relative;box-sizing:border-box}

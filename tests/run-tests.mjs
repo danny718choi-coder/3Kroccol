@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   ALL_PROVINCE_IDS,
   VALID_PROVINCE_ID_SET,
   PROVINCE_BOUNDS,
   FORBIDDEN_RECTS,
-  troopConfig
+  troopConfig,
+  FACTION_DICE_MAP
 } from '../js/data.js';
 import {
   rectsOverlap,
@@ -13,6 +15,7 @@ import {
   computeRegionLayout
 } from '../js/layout.js';
 import { validateGameState, sanitizeTroopLocation } from '../js/state.js';
+import { sortBattleTroops, computeNextStrikeTurn, getHighestHpTargets } from '../js/battle.js';
 import {
   setManagedTimeout,
   clearManagedTimer,
@@ -81,7 +84,7 @@ test('computeRegionLayout keeps troops within left/top edges and avoids body-bod
           for (let j = i + 1; j < res.positions.length; j++) {
             const q = res.positions[j];
             assert.equal(
-              rectsOverlap(p.x, p.y, TS, TS, q.x, q.y, TS, TS),
+              rectsOverlap(p.x, p.y, p.w || TS, p.h || TS, q.x, q.y, q.w || TS, q.h || TS),
               false,
               `${pid} count=${count} scale=${s}: troop body overlap between ${p.id} and ${q.id}`
             );
@@ -128,6 +131,133 @@ test('timers registry cancels stale timers by key and prefix', () => {
   assert.equal(clearTimerPrefix('troop-anim-'), 2);
   assert.equal(activeTimerCount(), 0);
   assert.equal(fired, 0);
+});
+
+test('huangzhu stats are 4 HP and 2 combat', () => {
+  assert.equal(troopConfig.huangzhu.maxHp, 4);
+  assert.equal(troopConfig.huangzhu.combat, 2);
+});
+
+
+test('5 troops in 譙 (region-qiao 300x400) fit strictly inside bounds with zero overlap', () => {
+  const b = PROVINCE_BOUNDS['region-qiao'];
+  const ids = ['caocao', 'caohong', 'dianwei', 'xiahoudun', 'yujin'];
+  const res = computeRegionLayout({
+    width: b.width,
+    height: b.height,
+    troopIds: ids,
+    troopConfig,
+    forbidden: FORBIDDEN_RECTS['region-qiao'] || []
+  });
+  assert.equal(res.positions.length, 5);
+  for (let i = 0; i < res.positions.length; i++) {
+    const p = res.positions[i];
+    const w = p.w || 110;
+    const h = p.h || 110;
+    assert.ok(p.x >= 0, `left overflow: x=${p.x}`);
+    assert.ok(p.y >= 0, `top overflow: y=${p.y}`);
+    assert.ok(p.x + w <= b.width, `right overflow in 譙: ${p.id} x+w=${p.x + w} > ${b.width}`);
+    assert.ok(p.y + h <= b.height, `bottom overflow in 譙: ${p.id} y+h=${p.y + h} > ${b.height}`);
+    for (let j = i + 1; j < res.positions.length; j++) {
+      const q = res.positions[j];
+      assert.equal(rectsOverlap(p.x, p.y, w, h, q.x, q.y, q.w || 110, q.h || 110), false);
+    }
+  }
+});
+
+test('sortBattleTroops orders Cavalry first, then Infantry by combat*hp descending', () => {
+  const st = {
+    caocao: { hp: 4, maxHp: 4, combat: 4 },   // inf: 16
+    xiahoudun: { hp: 4, maxHp: 4, combat: 2 },// inf: 8
+    lvbu_troop: { hp: 2, maxHp: 2, combat: 4 }, // cav: 8
+    zhangliao: { hp: 1, maxHp: 1, combat: 5 }   // cav: 5
+  };
+  const sorted = sortBattleTroops(['xiahoudun', 'zhangliao', 'caocao', 'lvbu_troop'], troopConfig, st);
+  assert.deepEqual(sorted, ['lvbu_troop', 'zhangliao', 'caocao', 'xiahoudun']);
+});
+
+test('computeNextStrikeTurn follows Rule 10.2.3.1 (def cav -> atk cav -> def inf -> atk inf)', () => {
+  const st = {
+    caocao: { hp: 4, maxHp: 4, combat: 4 },       // atk inf
+    xiahouyuan: { hp: 2, maxHp: 2, combat: 3 },   // atk cav
+    lvbu_troop: { hp: 2, maxHp: 2, combat: 4 },   // def cav
+    gaoshun: { hp: 1, maxHp: 1, combat: 5 }       // def inf
+  };
+  const b = {
+    attackerIds: ['caocao', 'xiahouyuan'],
+    defenderIds: ['lvbu_troop', 'gaoshun'],
+    acted: new Set(),
+    lastRoleInPhase: { cavalry: null, infantry: null }
+  };
+  const t1 = computeNextStrikeTurn(b, troopConfig, st);
+  assert.equal(t1.phase, 'cavalry');
+  assert.equal(t1.role, 'defender');
+  assert.deepEqual(t1.eligible, ['lvbu_troop']);
+
+  b.acted.add('lvbu_troop');
+  b.lastRoleInPhase.cavalry = 'defender';
+  const t2 = computeNextStrikeTurn(b, troopConfig, st);
+  assert.equal(t2.phase, 'cavalry');
+  assert.equal(t2.role, 'attacker');
+  assert.deepEqual(t2.eligible, ['xiahouyuan']);
+
+  b.acted.add('xiahouyuan');
+  b.lastRoleInPhase.cavalry = 'attacker';
+  const t3 = computeNextStrikeTurn(b, troopConfig, st);
+  assert.equal(t3.phase, 'infantry');
+  assert.equal(t3.role, 'defender');
+  assert.deepEqual(t3.eligible, ['gaoshun']);
+
+  b.acted.add('gaoshun');
+  b.lastRoleInPhase.infantry = 'defender';
+  const t4 = computeNextStrikeTurn(b, troopConfig, st);
+  assert.equal(t4.phase, 'infantry');
+  assert.equal(t4.role, 'attacker');
+  assert.deepEqual(t4.eligible, ['caocao']);
+});
+
+test('getHighestHpTargets enforces Rule 10.2.3.2 mandatory highest-HP allocation', () => {
+  const st = {
+    caocao: { hp: 3, maxHp: 4 },
+    xiahoudun: { hp: 3, maxHp: 4 },
+    dianwei: { hp: 1, maxHp: 1 }
+  };
+  assert.deepEqual(getHighestHpTargets(['caocao', 'xiahoudun', 'dianwei'], st), ['caocao', 'xiahoudun']);
+});
+
+test('9 troops in 譙 (region-qiao 300x400) fit strictly inside bounds with zero overlap', () => {
+  const b = PROVINCE_BOUNDS['region-qiao'];
+  const ids = Object.keys(troopConfig).slice(0, 9);
+  const res = computeRegionLayout({
+    width: b.width,
+    height: b.height,
+    troopIds: ids,
+    troopConfig,
+    forbidden: FORBIDDEN_RECTS['region-qiao'] || []
+  });
+  assert.equal(res.positions.length, 9);
+  for (let i = 0; i < res.positions.length; i++) {
+    const p = res.positions[i];
+    const w = p.w || 110;
+    const h = p.h || 110;
+    assert.ok(p.x >= 0 && p.y >= 0, `left/top overflow: ${p.id}`);
+    assert.ok(p.x + w <= b.width, `right overflow: ${p.id} x+w=${p.x + w} > ${b.width}`);
+    assert.ok(p.y + h <= b.height, `bottom overflow: ${p.id} y+h=${p.y + h} > ${b.height}`);
+    for (let j = i + 1; j < res.positions.length; j++) {
+      const q = res.positions[j];
+      assert.equal(rectsOverlap(p.x, p.y, w, h, q.x, q.y, q.w || 110, q.h || 110), false);
+    }
+  }
+});
+
+test('faction dice numbers: zhangxiu=3 and zhangyang=4 in data and HTML', () => {
+  assert.equal(FACTION_DICE_MAP.zhangxiu, 3);
+  assert.equal(FACTION_DICE_MAP.zhangyang, 4);
+  const html = fs.readFileSync(new URL('../index.module.html', import.meta.url), 'utf8');
+  const xiLine = html.split('\n').find((l) => l.includes('piece-zhangxiu'));
+  const yaLine = html.split('\n').find((l) => l.includes('piece-zhangyang'));
+  assert.ok(xiLine && xiLine.includes('data-dice="3"') && !xiLine.includes('data-dice="4"'), 'piece-zhangxiu must use data-dice="3"');
+  assert.ok(yaLine && yaLine.includes('data-dice="4"') && !yaLine.includes('data-dice="3"'), 'piece-zhangyang must use data-dice="4"');
 });
 
 if (!process.exitCode) {

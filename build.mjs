@@ -27,17 +27,26 @@ const jsFiles = [
   'js/layout.js',
   'js/state.js',
   'js/game.js',
+  'js/battle.js',
+  'js/kangcao.js',
   'js/net.js'
 ];
 
 const bundledJs = jsFiles
-  .map((file) => `/* ===== ${file} ===== */\n${stripModuleSyntax(read(file))}`)
+  .map((file) => {
+    const code = stripModuleSyntax(read(file));
+    if (file === 'js/net.js') {
+      return `/* ===== pre-net globals ===== */\nif (typeof attachBattleGlobals === "function") attachBattleGlobals();\nif (typeof attachKangCaoGlobals === "function") attachKangCaoGlobals();\n\n/* ===== ${file} ===== */\n${code}`;
+    }
+    return `/* ===== ${file} ===== */\n${code}`;
+  })
   .join('\n\n');
 
 const templateHtml = read('index.module.html');
+const finalJs = bundledJs + '\nif (typeof attachBattleGlobals === "function" && !window.__getBattleSyncState) attachBattleGlobals();\nif (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState) attachKangCaoGlobals();\n';
 const outHtml = templateHtml
   .replace('<!-- __INLINE_CSS__ -->', `<style>\n${css}\n</style>`)
-  .replace('<!-- __INLINE_JS__ -->', `<script>\n${bundledJs}\n</script>`);
+  .replace('<!-- __INLINE_JS__ -->', `<script>\n${finalJs}\n</script>`);
 
 fs.writeFileSync(path.join(__dirname, 'index.html'), outHtml, 'utf8');
-console.log(`Built self-contained index.html (v1.1a): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);
+console.log(`Built self-contained index.html (v1.14): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);

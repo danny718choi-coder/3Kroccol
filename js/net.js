@@ -271,7 +271,12 @@ const NET_ACTIONS = [
     'changeTroopHp',
     'dropTroopOnProvince','dropTroopOnExternal','dropTroopOnPool',
     'togglePool','resolveKangCaoSelection',
-    'retreatInvaders'    // ★
+    'retreatInvaders',
+    'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
+    'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
+    'useKangCaoStrategist','passKangCao',
+    'selectBattleStriker','rollBattleDie','rollAllBattleDice',
+    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'    // ★
 ];
 
 /* ★ Actions that are "local selection" — the guest must ALSO run them locally,
@@ -423,8 +428,9 @@ window.openOnlineMenu = function(){
 };
 
 window.openModeMenu = function(){
-    const cao = modeConfig.cao;
-    const anti = modeConfig.anti;
+    const mc = (window.__gameRef && window.__gameRef.modeConfig) || (typeof modeConfig !== 'undefined' ? modeConfig : { cao: 'human', anti: 'human' });
+    const cao = mc.cao;
+    const anti = mc.anti;
 
     const sideRow = (label, color, key, current) => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#222;border:2px solid #444;border-radius:10px;">
@@ -438,7 +444,13 @@ window.openModeMenu = function(){
 
     showModal(`
         <h2 style="color:#FFD700;margin:0 0 6px;">🎮 遊戲模式</h2>
-        <p style="font-size:12px;color:#888;margin-bottom:18px;">選擇每一方的操作者，然後按「開始遊戲」。</p>
+        <p style="font-size:12px;color:#888;margin-bottom:12px;">快速選擇單人／對戰模式，或下方個別設定操作者，再按「開始遊戲」。</p>
+        <div class="mode-preset-grid">
+            <button class="mode-preset-btn" onclick="applyModePreset('single-cao')" style="border-color:${cao==='human'&&anti==='ai'?'#FFD700':'#555'};">⚔ 單人：我執 曹操</button>
+            <button class="mode-preset-btn" onclick="applyModePreset('single-anti')" style="border-color:${cao==='ai'&&anti==='human'?'#FFD700':'#555'};">🛡 單人：我執 反曹</button>
+            <button class="mode-preset-btn" onclick="applyModePreset('local-pvp')" style="border-color:${cao==='human'&&anti==='human'?'#FFD700':'#555'};">👥 雙人：本地對戰</button>
+            <button class="mode-preset-btn" onclick="applyModePreset('ai-vs-ai')" style="border-color:${cao==='ai'&&anti==='ai'?'#FFD700':'#555'};">🤖 觀戰：AI vs AI</button>
+        </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
             ${sideRow('曹操方', '#6fb6ff', 'cao', cao)}
             ${sideRow('反曹方', '#ff7b7b', 'anti', anti)}

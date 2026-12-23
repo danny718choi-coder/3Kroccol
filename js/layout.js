@@ -105,15 +105,51 @@ export function computeRegionLayout({
     return { cols: 1, rows: 0, pieceScale: 1, positions: [] };
   }
 
-  const { TS, GAP_X, GAP_Y, BTN_OFFSET_X, BTN_W, BTN_OFFSET_Y, BTN_H, MARGIN, OVERFLOW_ALLOWED } = constants;
-  const pieceScale = n >= 4 ? 0.90 : 1.0;
+  const { TS: baseTS, GAP_X: baseGX, GAP_Y: baseGY, BTN_OFFSET_X, BTN_W, BTN_OFFSET_Y, BTN_H, MARGIN, OVERFLOW_ALLOWED } = constants;
 
-  let best = { score: -Infinity, cols: 1, startX: MARGIN, startY: MARGIN };
+  // Choose a grid scale so 5+ troops (or narrow provinces like 譙 300x400)
+  // always fit strictly inside the province without spilling into neighbors.
+  let bestCols = 1;
+  let bestScale = n >= 4 ? 0.90 : 1.0;
+  let bestFitScore = -Infinity;
+  const availW = Math.max(40, width - MARGIN * 2);
+  const availH = Math.max(40, height - MARGIN * 2);
 
   for (let cols = 1; cols <= n; cols++) {
     const rows = Math.ceil(n / cols);
-    const totalW = cols * TS + (cols - 1) * GAP_X;
-    const totalWBtn = totalW + BTN_OFFSET_X + BTN_W;
+    const rawW = cols * (baseTS + BTN_OFFSET_X + BTN_W) + (cols - 1) * Math.max(6, Math.round(baseGX * 0.45));
+    const rawH = rows * baseTS + (rows - 1) * baseGY;
+    const fitScaleW = availW / rawW;
+    const fitScaleH = availH / rawH;
+    const s = Math.min(n >= 4 ? 0.90 : 1.0, fitScaleW, fitScaleH);
+    const effective = Math.max(0.35, s);
+    // Prefer larger scale first, then balanced grid
+    const fitScore = effective * 1000 - Math.abs(cols - rows) * 10 - rows * 2;
+    if (fitScore > bestFitScore) {
+      bestFitScore = fitScore;
+      bestCols = cols;
+      bestScale = effective;
+    }
+  }
+
+  const pieceScale = Number(bestScale.toFixed(3));
+  const useTightFit = pieceScale < (n >= 4 ? 0.90 : 1.0) - 0.001 || n >= 5;
+  const TS = useTightFit ? Math.floor(baseTS * pieceScale) : baseTS;
+  const GAP_X = useTightFit ? Math.max(4, Math.floor(baseGX * pieceScale * 0.5)) : baseGX;
+  const GAP_Y = useTightFit ? Math.max(4, Math.floor(baseGY * pieceScale)) : baseGY;
+  const effBtnW = useTightFit ? Math.max(16, Math.floor(BTN_W * pieceScale)) : BTN_W;
+  const effBtnH = useTightFit ? Math.max(28, Math.floor(BTN_H * pieceScale)) : BTN_H;
+  const effBtnOffX = useTightFit ? Math.max(1, Math.floor(BTN_OFFSET_X * pieceScale)) : BTN_OFFSET_X;
+  const effBtnOffY = useTightFit ? Math.max(4, Math.floor(BTN_OFFSET_Y * pieceScale)) : BTN_OFFSET_Y;
+
+  let best = { score: -Infinity, cols: bestCols, startX: MARGIN, startY: MARGIN };
+
+  const colCandidates = useTightFit ? [bestCols] : Array.from({ length: n }, (_, idx) => idx + 1);
+  for (const cols of colCandidates) {
+    const rows = Math.ceil(n / cols);
+    const cellW = useTightFit ? (TS + effBtnOffX + effBtnW) : TS;
+    const totalW = cols * cellW + (cols - 1) * GAP_X;
+    const totalWBtn = useTightFit ? totalW : (totalW + effBtnOffX + effBtnW);
     const totalH = rows * TS + (rows - 1) * GAP_Y;
 
     const xCandidates = [
@@ -150,10 +186,11 @@ export function computeRegionLayout({
         for (let i = 0; i < n; i++) {
           const col = i % cols;
           const row = Math.floor(i / cols);
-          const x = sx + col * (TS + GAP_X);
+          const stepX = useTightFit ? (TS + effBtnOffX + effBtnW + GAP_X) : (TS + GAP_X);
+          const x = sx + col * stepX;
           const y = sy + row * (TS + GAP_Y);
-          const bx = x + TS + BTN_OFFSET_X;
-          const by = y + BTN_OFFSET_Y;
+          const bx = x + TS + effBtnOffX;
+          const by = y + effBtnOffY;
 
           for (const f of forbidden) {
             if (rectsOverlap(x, y, TS, TS, f.x, f.y, f.w, f.h)) score -= 8000;
@@ -199,11 +236,13 @@ export function computeRegionLayout({
 
   const { cols, startX, startY } = best;
   const rows = Math.ceil(n / cols);
-  const gridWBtn = cols * TS + (cols - 1) * GAP_X + BTN_OFFSET_X + BTN_W;
+  const stepX = useTightFit ? (TS + effBtnOffX + effBtnW + GAP_X) : (TS + GAP_X);
+  const gridWBtn = useTightFit
+    ? (cols * (TS + effBtnOffX + effBtnW) + (cols - 1) * GAP_X)
+    : (cols * TS + (cols - 1) * GAP_X + effBtnOffX + effBtnW);
   const gridH = rows * TS + (rows - 1) * GAP_Y;
 
-  // Clamp both horizontal and vertical edges so shifting left to avoid right-side
-  // overlap never pushes troops past the left edge (or off the top/bottom).
+  // Clamp all four edges strictly so no troop overflows left, right, top, or bottom.
   const maxStartX = Math.max(MARGIN, width - MARGIN - gridWBtn);
   const maxStartY = Math.max(MARGIN, height - MARGIN - gridH);
   const clampedStartX = clamp(startX, MARGIN, maxStartX);
@@ -212,7 +251,7 @@ export function computeRegionLayout({
   const positions = orderedIds.map((id, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
-    const x = clampedStartX + col * (TS + GAP_X);
+    const x = clampedStartX + col * stepX;
     const y = clampedStartY + row * (TS + GAP_Y);
     const offX = x + TS / 2 - width / 2;
     const offY = y + TS / 2 - height / 2;
@@ -220,10 +259,12 @@ export function computeRegionLayout({
       id,
       x,
       y,
+      w: TS,
+      h: TS,
       offX,
       offY,
-      bx: x + TS + BTN_OFFSET_X,
-      by: y + BTN_OFFSET_Y
+      bx: x + TS + effBtnOffX,
+      by: y + effBtnOffY
     };
   });
 

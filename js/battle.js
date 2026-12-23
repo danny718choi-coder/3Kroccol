@@ -1,0 +1,867 @@
+/**
+ * Rulebook-faithful Battle UI engine (《曹魏開國》 Sections 10.2.3 & 11).
+ *
+ * Pure helpers (testable in Node):
+ *   - sortBattleTroops(ids, troopConfig, troopState)
+ *   - getEligibleStrikers(battle, side, phase)
+ *   - getHighestHpTargets(ids, troopState)
+ *   - getBattleSideLabel(faction, diploLevelFn)
+ *
+ * DOM controller:
+ *   - openBattleUI(pendingBattle)
+ *   - closeBattleUI()
+ *   - handleBattleRetreat()
+ *   - selectBattleStriker(troopId)
+ *   - rollBattleDie(index) / rollAllBattleDice()
+ *   - selectBattleDieForReroll(index) / useBattleStrategist(stratKey)
+ *   - confirmBattleDice()
+ *   - applyBattleDamageTo(troopId)
+ */
+
+export function sortBattleTroops(troopIds, troopConfig, troopState) {
+  return [...troopIds]
+    .filter((id) => troopConfig[id] && troopState[id] && troopState[id].hp > 0)
+    .sort((a, b) => {
+      const ca = troopConfig[a];
+      const cb = troopConfig[b];
+      const sa = troopState[a];
+      const sb = troopState[b];
+      // 1. Cavalry first, then Infantry
+      const cavA = ca.cavalry ? 1 : 0;
+      const cavB = cb.cavalry ? 1 : 0;
+      if (cavA !== cavB) return cavB - cavA;
+      // 2. Highest (combat * current HP) first
+      const powA = (sa.combat || ca.combat || 0) * sa.hp;
+      const powB = (sb.combat || cb.combat || 0) * sb.hp;
+      if (powA !== powB) return powB - powA;
+      // 3. Stable tie-breaker: higher combat, then id
+      const cbA = sa.combat || ca.combat || 0;
+      const cbB = sb.combat || cb.combat || 0;
+      if (cbA !== cbB) return cbB - cbA;
+      return String(a).localeCompare(String(b));
+    });
+}
+
+export function getHighestHpTargets(troopIds, troopState) {
+  const living = troopIds.filter((id) => troopState[id] && troopState[id].hp > 0);
+  if (living.length === 0) return [];
+  let maxHp = -1;
+  for (const id of living) {
+    if (troopState[id].hp > maxHp) maxHp = troopState[id].hp;
+  }
+  return living.filter((id) => troopState[id].hp === maxHp);
+}
+
+/**
+ * Determine which troops may strike next under Rule 10.2.3.1:
+ * - Cavalry phase runs completely before Infantry phase.
+ * - Within each phase: Defender acts first, then Attacker, alternating.
+ * - If one side has no remaining unacted units in the current phase, skip it.
+ */
+export function computeNextStrikeTurn(state, troopConfig, troopState) {
+  const alive = (id) => troopState[id] && troopState[id].hp > 0;
+  const unacted = (id, phase) => {
+    if (!alive(id)) return false;
+    if (state.acted.has(id)) return false;
+    const isCav = !!troopConfig[id].cavalry;
+    return phase === 'cavalry' ? isCav : !isCav;
+  };
+
+  for (const phase of ['cavalry', 'infantry']) {
+    const defUnits = state.defenderIds.filter((id) => unacted(id, phase));
+    const atkUnits = state.attackerIds.filter((id) => unacted(id, phase));
+    if (defUnits.length === 0 && atkUnits.length === 0) continue;
+
+    // Rule 10.2.3.1: defender first in each phase, then alternating
+    const preferredRole = state.lastRoleInPhase[phase] === 'defender' ? 'attacker' : 'defender';
+    let role = preferredRole;
+    let eligible = role === 'defender' ? defUnits : atkUnits;
+    if (eligible.length === 0) {
+      role = role === 'defender' ? 'attacker' : 'defender';
+      eligible = role === 'defender' ? defUnits : atkUnits;
+    }
+    return { phase, role, eligible };
+  }
+  return null; // All living units have acted
+}
+
+/* ─────────────────────────── DOM Controller ─────────────────────────── */
+
+let _battle = null;
+
+function _factionDisplayName(faction) {
+  const map = {
+    caocao: '曹操軍',
+    liubei: '劉備軍',
+    liubiao: '劉表軍',
+    zhangxiu: '張繡軍',
+    yuanshu: '袁術軍',
+    zhangyang: '張揚軍',
+    lvbu: '呂布軍'
+  };
+  return map[faction] || faction;
+}
+
+function _sideOwnerLabel(faction) {
+  if (faction === 'caocao') return '曹操方';
+  try {
+    const el = document.querySelector('#content-liancao .chess-piece.piece-' + faction);
+    if (el) return '曹操方';
+  } catch (e) {
+    console.warn('[battle] side lookup warning:', e);
+  }
+  return '反曹方';
+}
+
+
+function _buildDotDieHTML(val) {
+  const dots = '<div class="dot"></div>'.repeat(9);
+  const v = (typeof val === 'number' && val >= 1 && val <= 6) ? String(val) : '';
+  return `<div class="battle-die-dots" ${v ? `data-value="${v}"` : ''}>${dots}</div>`;
+}
+
+function _coloredOwnerHTML(faction) {
+  const { FC } = window.__gameRef;
+  const label = _sideOwnerLabel(faction);
+  if (label === '曹操方') {
+    return `<span style="color:#6fb6ff;font-weight:900;">曹操方：</span>`;
+  }
+  const fc = (FC && FC[faction]) ? FC[faction] : { o: '#ff7b7b', i: '#ffaaaa' };
+  // Use a bright readable color for dark-gray Lv Bu faction on dark background
+  const color = (faction === 'lvbu') ? '#d0d7de' : (fc.o === '#4d0099' ? '#c28bff' : fc.o);
+  return `<span style="color:${color};font-weight:900;">反曹方：</span>`;
+}
+
+function _troopName(id) {
+  const cfg = window.__gameRef.troopConfig[id];
+  return cfg ? cfg.name.join('') : id;
+}
+
+function _collectBattleSides(pending) {
+  const targetEl = document.getElementById(pending.targetProvince);
+  const { troopConfig, troopState } = window.__gameRef;
+  if (!targetEl) return { attackerIds: [], defenderIds: [], defenderFaction: pending.defenderFaction };
+
+  const allHere = Array.from(targetEl.children)
+    .filter((c) => c.classList && c.classList.contains('troop-wrapper') && !c.classList.contains('in-pool') && c.style.display !== 'none')
+    .map((c) => c.dataset.troop)
+    .filter((id) => troopState[id] && troopState[id].hp > 0);
+
+  const attackerIds = allHere.filter((id) => troopConfig[id] && troopConfig[id].faction === pending.invaderFaction);
+  const defenderIds = allHere.filter((id) => troopConfig[id] && troopConfig[id].faction !== pending.invaderFaction);
+  const defFac = defenderIds.length > 0 ? troopConfig[defenderIds[0]].faction : pending.defenderFaction;
+  return { attackerIds, defenderIds, defenderFaction: defFac };
+}
+
+function _getAvailableStrategists() {
+  if (!_battle) return [];
+  const allowed = new Set([_battle.attackerFaction, _battle.defenderFaction].filter(Boolean));
+  const row = document.getElementById('strategist-row');
+  if (!row) return [];
+  const out = [];
+  row.querySelectorAll('.strategist-piece').forEach((el, idx) => {
+    const fac = el.dataset.faction;
+    if (!allowed.has(fac)) return;
+    if (el.classList.contains('flipped')) return;
+    if (el.parentElement && el.parentElement.id === 'eliminated-content') return;
+    const nameSpan = el.querySelector('.strat-outer-front .strategist-inner');
+    const name = nameSpan ? nameSpan.textContent.replace(/\s+/g, '') : fac;
+    out.push({ idx, faction: fac, name, el });
+  });
+  return out;
+}
+
+
+function _setBanner(faction, text) {
+  if (!_battle) return;
+  const plainOwner = _sideOwnerLabel(faction);
+  _battle.banner = `${plainOwner}：${text}`;
+  _battle.bannerHtml = `${_coloredOwnerHTML(faction)}${text}`;
+}
+
+function _advanceBattleTurn() {
+  if (!_battle) return;
+  const { troopConfig, troopState } = window.__gameRef;
+
+  const aliveHere = (id) => troopState[id] && troopState[id].hp > 0 && troopState[id].location === _battle.targetProvince;
+  const aliveAtk = _battle.attackerIds.filter(aliveHere);
+  const aliveDef = _battle.defenderIds.filter(aliveHere);
+
+  if (aliveAtk.length === 0) {
+    _battle.step = 'done';
+    _setBanner(_battle.defenderFaction, '防守方全勝！進攻方部隊全滅');
+    renderBattleUI();
+    return;
+  }
+  if (aliveDef.length === 0) {
+    _battle.step = 'done';
+    _setBanner(_battle.attackerFaction, '進攻方獲勝！防守方全滅（進攻方進駐戰場）');
+    renderBattleUI();
+    return;
+  }
+
+  const next = computeNextStrikeTurn(_battle, troopConfig, troopState);
+  if (!next) {
+    _battle.step = 'done';
+    _battle.needsAutoRetreat = true;
+    _setBanner(_battle.attackerFaction, '雙方均未全滅，戰鬥結束，進攻方撤回出發地');
+    renderBattleUI();
+    return;
+  }
+
+  _battle.phase = next.phase;
+  _battle.activeRole = next.role;
+  _battle.eligibleIds = next.eligible;
+  _battle.dice = [];
+  _battle.selectedDieIdx = null;
+  _battle.remainingDamage = 0;
+  _battle.rolledHits = 0;
+  _battle.damagedThisStrike = {};
+
+  const owner = _sideOwnerLabel(next.role === 'defender' ? _battle.defenderFaction : _battle.attackerFaction);
+  if (next.eligible.length === 1) {
+    const id = next.eligible[0];
+    _battle.activeStrikerId = id;
+    _battle.step = 'roll';
+    const hp = troopState[id].hp;
+    _battle.dice = Array.from({ length: hp }, () => null);
+    _setBanner(troopConfig[id].faction, `輪到${_troopName(id)}攻擊（請擲 ${hp} 顆骰子）`);
+  } else {
+    _battle.activeStrikerId = null;
+    _battle.step = 'pick_striker';
+    _setBanner(next.role === 'defender' ? _battle.defenderFaction : _battle.attackerFaction, '請選取發動攻擊的部隊');
+  }
+  renderBattleUI();
+}
+
+
+let _dragBound = false;
+function _bindBattlePanelDrag() {
+  if (_dragBound) return;
+  const banner = document.getElementById('battle-banner');
+  const panel = banner ? banner.closest('.battle-panel') : null;
+  if (!banner || !panel) return;
+  _dragBound = true;
+  let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+  banner.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dragging = true;
+    const rect = panel.getBoundingClientRect();
+    panel.style.position = 'fixed';
+    panel.style.margin = '0';
+    panel.style.left = rect.left + 'px';
+    panel.style.top = rect.top + 'px';
+    panel.style.transform = 'none';
+    startX = e.clientX;
+    startY = e.clientY;
+    origLeft = rect.left;
+    origTop = rect.top;
+    banner.setPointerCapture && banner.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  banner.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const nx = Math.max(0, Math.min(window.innerWidth - 120, origLeft + (e.clientX - startX)));
+    const ny = Math.max(0, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
+    panel.style.left = nx + 'px';
+    panel.style.top = ny + 'px';
+  });
+
+  const stop = () => { dragging = false; };
+  banner.addEventListener('pointerup', stop);
+  banner.addEventListener('pointercancel', stop);
+}
+
+export function openBattleUI(pending) {
+  if (!pending) return;
+  const { attackerIds, defenderIds, defenderFaction } = _collectBattleSides(pending);
+  if (attackerIds.length === 0 || defenderIds.length === 0) return;
+
+  _battle = {
+    pending,
+    targetProvince: pending.targetProvince,
+    originProvince: pending.originProvince,
+    attackerFaction: pending.invaderFaction,
+    defenderFaction,
+    attackerIds,
+    defenderIds,
+    attackerOrder: sortBattleTroops(attackerIds, window.__gameRef.troopConfig, window.__gameRef.troopState),
+    defenderOrder: sortBattleTroops(defenderIds, window.__gameRef.troopConfig, window.__gameRef.troopState),
+    acted: new Set(),
+    lastRoleInPhase: { cavalry: null, infantry: null },
+    hasRolledAnyDie: false,
+    phase: 'cavalry',
+    activeRole: 'defender',
+    eligibleIds: [],
+    activeStrikerId: null,
+    dice: [],
+    selectedDieIdx: null,
+    remainingDamage: 0,
+    rolledHits: 0,
+    damagedThisStrike: {},
+    needsAutoRetreat: false,
+    step: 'pick_striker',
+    banner: ''
+  };
+
+  _advanceBattleTurn();
+  const modal = document.getElementById('battle-modal');
+  if (modal) {
+    modal.style.display = 'flex';
+    const panel = modal.querySelector('.battle-panel');
+    if (panel) {
+      panel.style.position = '';
+      panel.style.left = '';
+      panel.style.top = '';
+      panel.style.margin = '';
+      panel.style.transform = '';
+    }
+    _bindBattlePanelDrag();
+  }
+  document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = 'hidden'; });
+}
+
+export function closeBattleUI(opts = {}) {
+  const modal = document.getElementById('battle-modal');
+  if (modal) modal.style.display = 'none';
+  document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = ''; });
+  const ended = _battle;
+  _battle = null;
+  if (ended && ended.needsAutoRetreat && !opts.skipAutoRetreat) {
+    if (typeof window.retreatInvaders === 'function') window.retreatInvaders();
+  }
+  if (typeof window.hideRetreatButton === 'function') window.hideRetreatButton();
+  if (typeof window.recalcVP === 'function') window.recalcVP();
+  if (typeof window.updateIndicator === 'function') window.updateIndicator();
+}
+
+export function handleBattleRetreat() {
+  if (!_battle) return;
+  if (_battle.hasRolledAnyDie) {
+    if (typeof window.showToast === 'function') window.showToast('戰鬥已經開始，無法提前撤退！');
+    return;
+  }
+  const modal = document.getElementById('battle-modal');
+  if (modal) modal.style.display = 'none';
+  _battle = null;
+  if (typeof window.retreatInvaders === 'function') {
+    window.retreatInvaders();
+  }
+}
+
+export function selectBattleStriker(troopId) {
+  if (!_battle || _battle.step !== 'pick_striker') return;
+  if (!_battle.eligibleIds.includes(troopId)) return;
+  const st = window.__gameRef.troopState[troopId];
+  if (!st || st.hp <= 0) return;
+
+  _battle.activeStrikerId = troopId;
+  _battle.step = 'roll';
+  _battle.dice = Array.from({ length: st.hp }, () => null);
+  const owner = _sideOwnerLabel(window.__gameRef.troopConfig[troopId].faction);
+  _setBanner(window.__gameRef.troopConfig[troopId].faction, `輪到${_troopName(troopId)}攻擊（請擲 ${st.hp} 顆骰子）`);
+  renderBattleUI();
+}
+
+
+function _syncMiniDieToBottom(slotIdx, value) {
+  const allDice = document.querySelectorAll('.dice');
+  if (allDice[slotIdx]) {
+    allDice[slotIdx].dataset.value = String(value);
+    allDice[slotIdx].dataset.rolling = 'false';
+  }
+}
+
+
+function _flickerBattleDice(indices, onDone) {
+  if (!_battle || indices.length === 0) { if (onDone) onDone(); return; }
+  const frames = 5;
+  const delay = 40;
+  let step = 0;
+  const tick = () => {
+    if (!_battle) return;
+    if (step < frames) {
+      for (const idx of indices) {
+        const tmp = Math.floor(Math.random() * 6) + 1;
+        _battle.dice[idx] = tmp;
+        _syncMiniDieToBottom(idx, tmp);
+      }
+      step++;
+      renderBattleUI();
+      setTimeout(tick, delay);
+    } else {
+      for (const idx of indices) {
+        const finalVal = Math.floor(Math.random() * 6) + 1;
+        _battle.dice[idx] = finalVal;
+        _syncMiniDieToBottom(idx, finalVal);
+      }
+      if (onDone) onDone();
+    }
+  };
+  tick();
+}
+
+export function rollBattleDie(idx) {
+  if (!_battle || _battle.step !== 'roll') return;
+  if (idx < 0 || idx >= _battle.dice.length) return;
+  if (_battle.dice[idx] !== null) return;
+
+  _battle.hasRolledAnyDie = true;
+  _flickerBattleDice([idx], () => {
+    if (!_battle) return;
+    if (_battle.dice.every((v) => v !== null)) {
+      _afterAllDiceRolled();
+    } else {
+      renderBattleUI();
+    }
+  });
+}
+
+export function rollAllBattleDice() {
+  if (!_battle || _battle.step !== 'roll') return;
+  const indices = _battle.dice.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
+  if (indices.length === 0) {
+    _afterAllDiceRolled();
+    return;
+  }
+  _battle.hasRolledAnyDie = true;
+  _flickerBattleDice(indices, () => {
+    if (_battle) _afterAllDiceRolled();
+  });
+}
+
+function _afterAllDiceRolled() {
+  const strikerId = _battle.activeStrikerId;
+  const cfg = window.__gameRef.troopConfig[strikerId];
+  const st = window.__gameRef.troopState[strikerId];
+  const combat = st.combat || cfg.combat;
+  const hits = _battle.dice.filter((v) => v <= combat).length;
+  const strats = _getAvailableStrategists();
+  const atkOwner = _sideOwnerLabel(cfg.faction);
+
+  _battle.step = 'reroll_or_confirm';
+  _battle.selectedDieIdx = null;
+  if (strats.length > 0) {
+    _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可點下方謀士／骰子重擲，或按「確認結果」`);
+  } else {
+    _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（共 ${hits} 點傷害）— 按「確認結果」繼續`);
+  }
+  renderBattleUI();
+}
+
+export function selectBattleDieForReroll(idx) {
+  if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+  _battle.selectedDieIdx = _battle.selectedDieIdx === idx ? null : idx;
+  renderBattleUI();
+}
+
+export function useBattleStrategist(stratIdx) {
+  if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+  if (_battle.selectedDieIdx === null) {
+    if (typeof window.showToast === 'function') window.showToast('請先點選一顆要重擲的骰子');
+    return;
+  }
+  const strats = _getAvailableStrategists();
+  const found = strats.find((s) => s.idx === stratIdx);
+  if (!found) return;
+
+  // Flip the strategist on the main board (Section 11)
+  if (typeof window.flipStrategist === 'function') {
+    window.flipStrategist(found.el);
+  } else {
+    found.el.classList.add('flipped');
+  }
+
+  const newVal = Math.floor(Math.random() * 6) + 1;
+  _battle.dice[_battle.selectedDieIdx] = newVal;
+  _battle.selectedDieIdx = null;
+
+  const strikerId = _battle.activeStrikerId;
+  const cfg = window.__gameRef.troopConfig[strikerId];
+  const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
+  const hits = _battle.dice.filter((v) => v <= combat).length;
+  const atkOwner = _sideOwnerLabel(cfg.faction);
+  _battle.banner = `${atkOwner}：${found.name}重擲結果為 ${newVal} → 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
+  renderBattleUI();
+}
+
+export function confirmBattleDice() {
+  if (!_battle || (_battle.step !== 'reroll_or_confirm' && _battle.step !== 'roll')) return;
+  if (_battle.dice.some((v) => v === null)) {
+    rollAllBattleDice();
+    return;
+  }
+
+  const strikerId = _battle.activeStrikerId;
+  const cfg = window.__gameRef.troopConfig[strikerId];
+  const st = window.__gameRef.troopState[strikerId];
+  const combat = st.combat || cfg.combat;
+  const hits = _battle.dice.filter((v) => v <= combat).length;
+
+  _battle.acted.add(strikerId);
+  _battle.lastRoleInPhase[_battle.phase] = _battle.activeRole;
+
+  if (hits === 0) {
+    const atkOwner = _sideOwnerLabel(cfg.faction);
+    _battle.step = 'no_damage';
+    _setBanner(cfg.faction, `${_troopName(strikerId)}未造成傷害`);
+    renderBattleUI();
+    setTimeout(() => {
+      if (_battle && _battle.step === 'no_damage') _advanceBattleTurn();
+    }, 900);
+    return;
+  }
+
+  _battle.remainingDamage = hits;
+  _battle.rolledHits = hits;
+  _battle.damagedThisStrike = {};
+  _battle.step = 'assign_damage';
+  const defSideFaction = _battle.activeRole === 'defender' ? _battle.attackerFaction : _battle.defenderFaction;
+  const defOwner = _sideOwnerLabel(defSideFaction);
+  _setBanner(defSideFaction, `請選取承傷的部隊（尚餘 ${hits} 點傷害）`);
+  renderBattleUI();
+}
+
+
+export function battleAdjustHp(troopId, delta, e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  if (!_battle) return;
+  const { troopState } = window.__gameRef;
+  const st = troopState[troopId];
+  if (!st) return;
+
+  if (_battle.step === 'assign_damage' || _battle.step === 'damage_flash') {
+    const enemyIds = _battle.activeRole === 'defender' ? _battle.attackerIds : _battle.defenderIds;
+    const defSideFaction = _battle.activeRole === 'defender' ? _battle.attackerFaction : _battle.defenderFaction;
+    if (enemyIds.includes(troopId)) {
+      if (delta < 0 && _battle.remainingDamage > 0 && st.hp > 0) {
+        if (typeof window.changeTroopHp === 'function') {
+          window.changeTroopHp(troopId, -1, { stopPropagation: () => {} });
+        } else {
+          st.hp = Math.max(0, st.hp - 1);
+        }
+        _battle.damagedThisStrike[troopId] = (_battle.damagedThisStrike[troopId] || 0) + 1;
+        _battle.damagedThisStrike[troopId] = (_battle.damagedThisStrike[troopId] || 0) + 1;
+  _battle.remainingDamage = Math.max(0, _battle.remainingDamage - 1);
+        const remEnemies = enemyIds.filter((id) => troopState[id] && troopState[id].hp > 0 && troopState[id].location === _battle.targetProvince);
+        if (remEnemies.length === 0) {
+          _advanceBattleTurn();
+          return;
+        }
+        _setBanner(defSideFaction, `${_troopName(troopId)}受到傷害（尚餘 ${_battle.remainingDamage} 點傷害）`);
+        if (_battle.remainingDamage === 0) {
+          _battle.step = 'damage_flash';
+          renderBattleUI();
+          setTimeout(() => {
+            if (_battle && _battle.step === 'damage_flash') _advanceBattleTurn();
+          }, 550);
+          return;
+        }
+        renderBattleUI();
+        return;
+      }
+      if (delta > 0 && (_battle.damagedThisStrike[troopId] || 0) > 0 && _battle.remainingDamage < _battle.rolledHits) {
+        // Restore HP and return 1 damage point to be reassigned!
+        if (typeof window.changeTroopHp === 'function') {
+          window.changeTroopHp(troopId, 1, { stopPropagation: () => {} });
+        } else {
+          st.hp = Math.min(st.maxHp, st.hp + 1);
+        }
+        _battle.damagedThisStrike[troopId] = Math.max(0, (_battle.damagedThisStrike[troopId] || 0) - 1);
+        _battle.remainingDamage = Math.min(_battle.rolledHits, _battle.remainingDamage + 1);
+        _battle.step = 'assign_damage';
+        _setBanner(defSideFaction, `已還原${_troopName(troopId)}傷害 — 請選取承傷的部隊（尚餘 ${_battle.remainingDamage} 點傷害）`);
+        renderBattleUI();
+        return;
+      }
+    }
+  }
+
+  // Outside assign_damage (or friendly manual tweak): normal HP change
+  if (typeof window.changeTroopHp === 'function') {
+    window.changeTroopHp(troopId, delta, { stopPropagation: () => {} });
+  }
+  renderBattleUI();
+}
+
+export function applyBattleDamageTo(troopId) {
+  if (!_battle || _battle.step !== 'assign_damage') return;
+  const { troopState } = window.__gameRef;
+  const enemyIds = _battle.activeRole === 'defender' ? _battle.attackerIds : _battle.defenderIds;
+  const validTargets = getHighestHpTargets(enemyIds, troopState);
+  if (!validTargets.includes(troopId)) return;
+
+  // Apply 1 damage using the game's existing HP mutator so map + recovery stay synced
+  if (typeof window.changeTroopHp === 'function') {
+    window.changeTroopHp(troopId, -1, { stopPropagation: () => {} });
+  } else {
+    troopState[troopId].hp = Math.max(0, troopState[troopId].hp - 1);
+  }
+
+  _battle.remainingDamage = Math.max(0, _battle.remainingDamage - 1);
+  const defSideFaction = _battle.activeRole === 'defender' ? _battle.attackerFaction : _battle.defenderFaction;
+  const defOwner = _sideOwnerLabel(defSideFaction);
+
+  const remEnemies = getHighestHpTargets(enemyIds.filter((id) => troopState[id] && troopState[id].hp > 0 && troopState[id].location === _battle.targetProvince), troopState);
+  if (remEnemies.length === 0) {
+    _advanceBattleTurn();
+    return;
+  }
+  if (_battle.remainingDamage === 0) {
+    _setBanner(defSideFaction, `${_troopName(troopId)}受到傷害（尚餘 0 點傷害）`);
+    _battle.step = 'damage_flash';
+    renderBattleUI();
+    setTimeout(() => {
+      if (_battle && _battle.step === 'damage_flash') _advanceBattleTurn();
+    }, 550);
+  } else {
+    _setBanner(defSideFaction, `${_troopName(troopId)}受到傷害（尚餘 ${_battle.remainingDamage} 點傷害）`);
+    renderBattleUI();
+  }
+}
+
+export function renderBattleUI() {
+  if (!_battle) return;
+  const { troopConfig, troopState, FC } = window.__gameRef;
+  const bannerEl = document.getElementById('battle-banner');
+  const atkCol = document.getElementById('battle-attackers');
+  const defCol = document.getElementById('battle-defenders');
+  const diceArea = document.getElementById('battle-dice-area');
+  const stratArea = document.getElementById('battle-strat-area');
+  const retreatBtn = document.getElementById('battle-retreat-btn');
+  const closeBtn = document.getElementById('battle-close-btn');
+
+  if (bannerEl) bannerEl.innerHTML = _battle.bannerHtml || _battle.banner;
+
+  const isHereAlive = (id) => troopConfig[id] && troopState[id] && troopState[id].hp > 0 && troopState[id].location === _battle.targetProvince;
+  const atkSorted = (_battle.attackerOrder || _battle.attackerIds).filter(isHereAlive);
+  const defSorted = (_battle.defenderOrder || _battle.defenderIds).filter(isHereAlive);
+  const enemyIds = _battle.activeRole === 'defender' ? _battle.attackerIds : _battle.defenderIds;
+  const dmgTargets = _battle.step === 'assign_damage' ? new Set(getHighestHpTargets(enemyIds.filter((id) => troopState[id] && troopState[id].hp > 0 && troopState[id].location === _battle.targetProvince), troopState)) : new Set();
+
+  const buildHpBars = (hp, maxHp) => {
+    const makeEdge = (cls, size) => {
+      if (size <= 0) return '';
+      const grays = maxHp >= 5 ? Math.max(0, size - hp) : 0;
+      const spans = Array.from({ length: size }, (_, i) =>
+        `<span class="${i < grays ? 'lost' : ''}"></span>`
+      ).join('');
+      return `<div class="hp-indicator ${cls}">${spans}</div>`;
+    };
+    return makeEdge('hp-top', maxHp)
+      + makeEdge('hp-right', maxHp - 1)
+      + makeEdge('hp-bottom', maxHp - 2)
+      + makeEdge('hp-left', maxHp - 3);
+  };
+
+  const buildCard = (id) => {
+    const cfg = troopConfig[id];
+    const st = troopState[id];
+    const fc = FC[cfg.faction] || { o: '#3385ff', i: '#99ddff', b: '#3385ff' };
+    const combat = st.combat || cfg.combat;
+    const isActed = _battle.acted.has(id);
+    const isActive = _battle.activeStrikerId === id && (_battle.step === 'roll' || _battle.step === 'reroll_or_confirm');
+    const isEligible = _battle.step === 'pick_striker' && _battle.eligibleIds.includes(id);
+    const isTarget = dmgTargets.has(id);
+
+    const slotCls = ['battle-piece-slot'];
+    if (isActive) slotCls.push('is-attacking');
+    if (isEligible) slotCls.push('is-eligible');
+    if (isTarget) slotCls.push('is-damage-target');
+    if (isActed) slotCls.push('is-acted');
+
+    let onclick = '';
+    if (isEligible) onclick = `selectBattleStriker('${id}')`;
+    else if (isTarget) onclick = `applyBattleDamageTo('${id}')`;
+
+    const pieceCls = ['troop-piece'];
+    if (cfg.cavalry) pieceCls.push('cavalry');
+    const rot = -((st.maxHp - st.hp) * 90);
+    const wStyle = `--p-outer:${fc.o};--p-inner:${fc.i};--p-border:${fc.b || fc.o};--rotation:${rot}deg;`;
+    const typeLabel = cfg.cavalry ? '騎' : '步';
+    const powerScore = combat * st.hp;
+    const hpBtns = `
+      <div class="troop-buttons">
+        <button onclick="battleAdjustHp('${id}', 1, event)" title="兵力 +1 / 還原承傷">+</button>
+        <button onclick="battleAdjustHp('${id}', -1, event)" title="兵力 −1 / 承受傷害">−</button>
+      </div>`;
+
+    return `
+      <div class="${slotCls.join(' ')}" style="${wStyle}">
+        <div class="battle-piece-stage" ${onclick ? `onclick="${onclick}"` : ''}>
+          <div class="troop-wrapper in-battle">
+            <div class="${pieceCls.join(' ')}">
+              ${buildHpBars(st.hp, st.maxHp)}
+              <div class="troop-inner">
+                <div class="troop-name-v">${cfg.name.map((c) => `<span>${c}</span>`).join('')}</div>
+                <div class="troop-combat">${combat}</div>
+              </div>
+            </div>
+            ${hpBtns}
+          </div>
+        </div>
+        ${isActed ? '<div class="battle-piece-acted-tag">已攻擊</div>' : ''}
+      </div>
+    `;
+  };
+  if (atkCol) {
+    atkCol.innerHTML = `<div class="battle-col-title">進攻方（${_factionDisplayName(_battle.attackerFaction)}）</div>` +
+      `<div class="battle-piece-grid">${atkSorted.length ? atkSorted.map(buildCard).join('') : '<div class="battle-empty">已全滅</div>'}</div>`;
+  }
+  if (defCol) {
+    defCol.innerHTML = `<div class="battle-col-title">防守方（${_factionDisplayName(_battle.defenderFaction)}）</div>` +
+      `<div class="battle-piece-grid">${defSorted.length ? defSorted.map(buildCard).join('') : '<div class="battle-empty">已全滅</div>'}</div>`;
+  }
+
+  // Bigger authentic black/yellow-dot dice inside Battle UI + 擲X button (X = HP dice count)
+  if (diceArea) {
+    if (_battle.step === 'roll') {
+      const need = _battle.dice.length;
+      const bottomDice = document.querySelectorAll('.dice');
+      const diceHtml = _battle.dice.map((val, i) => {
+        const previewVal = val !== null ? val : (parseInt(bottomDice[i]?.dataset?.value, 10) || 1);
+        return `<button class="battle-die-big is-unrolled" onclick="rollBattleDie(${i})" title="點此擲骰">${_buildDotDieHTML(previewVal)}</button>`;
+      }).join('');
+      diceArea.innerHTML = `<div class="battle-dice-readout">${diceHtml}</div><button class="battle-action-btn primary" onclick="rollAllBattleDice()">擲${need}</button>`;
+    } else if (_battle.step === 'reroll_or_confirm') {
+      const cfg = troopConfig[_battle.activeStrikerId];
+      const combat = troopState[_battle.activeStrikerId].combat || cfg.combat;
+      const diceHtml = _battle.dice.map((val, i) => {
+        const hit = val !== null && val <= combat;
+        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}" onclick="rerollBattleMiniDie(${i})" title="點此重擲此骰（搭配謀士翻面）">${_buildDotDieHTML(val)}</button>`;
+      }).join('');
+      diceArea.innerHTML = `<div class="battle-dice-readout">${diceHtml}</div><button class="battle-action-btn primary" onclick="confirmBattleDice()">確認結果</button>`;
+    } else if ((_battle.step === 'assign_damage' || _battle.step === 'damage_flash') && _battle.dice.length > 0 && _battle.activeStrikerId) {
+      const cfg = troopConfig[_battle.activeStrikerId];
+      const combat = troopState[_battle.activeStrikerId].combat || cfg.combat;
+      const diceHtml = _battle.dice.map((val) => {
+        const hit = val !== null && val <= combat;
+        return `<span class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}" style="cursor:default;">${_buildDotDieHTML(val)}</span>`;
+      }).join('');
+      diceArea.innerHTML = `<div class="battle-dice-readout">${diceHtml}</div>`;
+    } else {
+      diceArea.innerHTML = '';
+    }
+  }
+
+  // Bottom strategist bar is now directly clickable underneath the panel — no duplicate buttons.
+  if (stratArea) {
+    if (_battle.step === 'reroll_or_confirm' && _getAvailableStrategists().length > 0) {
+      stratArea.innerHTML = `<span class="battle-bottom-hint">↓ 可直接翻開下方謀士重擲單顆骰子</span>`;
+    } else {
+      stratArea.innerHTML = '';
+    }
+  }
+
+  // Bottom retreat button: ONLY usable before battle truly starts (before first die thrown)
+  if (retreatBtn) {
+    const canRetreat = !_battle.hasRolledAnyDie && _battle.step !== 'done';
+    retreatBtn.disabled = !canRetreat;
+    retreatBtn.style.opacity = canRetreat ? '1' : '0.45';
+    retreatBtn.title = canRetreat ? '開戰前反悔撤退回出發地' : '戰鬥已開始，依規則須打完後自動結算';
+  }
+  if (closeBtn) {
+    closeBtn.style.display = _battle.step === 'done' ? '' : 'none';
+    closeBtn.textContent = _battle.needsAutoRetreat ? '確認撤退並關閉' : '結束戰鬥';
+  }
+}
+
+
+export function rerollBattleMiniDie(slotIdx) {
+  if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+  if (slotIdx < 0 || slotIdx >= _battle.dice.length) return;
+  _flickerBattleDice([slotIdx], () => {
+    if (!_battle || !_battle.activeStrikerId) return;
+    const strikerId = _battle.activeStrikerId;
+    const cfg = window.__gameRef.troopConfig[strikerId];
+    const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
+    const hits = _battle.dice.filter((v) => v !== null && v <= combat).length;
+    _setBanner(cfg.faction, `重擲結果 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可繼續重擲或按「確認結果」`);
+    renderBattleUI();
+  });
+}
+
+export function onBottomDieRolled(dieIndex, value) {
+  if (!_battle || !_battle.activeStrikerId) return;
+  if (_battle.step !== 'roll' && _battle.step !== 'reroll_or_confirm') return;
+  if (_battle.dice.length === 0) return;
+
+  _battle.hasRolledAnyDie = true;
+  let slotIdx = dieIndex;
+  if (_battle.step === 'roll') {
+    if (slotIdx < 0 || slotIdx >= _battle.dice.length || _battle.dice[slotIdx] !== null) {
+      const nextEmpty = _battle.dice.findIndex((v) => v === null);
+      slotIdx = nextEmpty >= 0 ? nextEmpty : (dieIndex % _battle.dice.length);
+    }
+    _battle.dice[slotIdx] = value;
+    _syncMiniDieToBottom(slotIdx, value);
+    if (_battle.dice.every((v) => v !== null)) {
+      _afterAllDiceRolled();
+    } else {
+      renderBattleUI();
+    }
+  } else if (_battle.step === 'reroll_or_confirm') {
+    if (slotIdx < 0 || slotIdx >= _battle.dice.length) {
+      slotIdx = Math.max(0, dieIndex) % _battle.dice.length;
+    }
+    _battle.dice[slotIdx] = value;
+    _syncMiniDieToBottom(slotIdx, value);
+    const strikerId = _battle.activeStrikerId;
+    const cfg = window.__gameRef.troopConfig[strikerId];
+    const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
+    const hits = _battle.dice.filter((v) => v !== null && v <= combat).length;
+    const atkOwner = _sideOwnerLabel(cfg.faction);
+    _setBanner(cfg.faction, `重擲結果 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可繼續重擲或按「確認結果」`);
+    renderBattleUI();
+  }
+}
+
+export function getBattleSyncState() {
+  if (!_battle) return null;
+  return {
+    ..._battle,
+    acted: Array.from(_battle.acted || []),
+    dice: Array.isArray(_battle.dice) ? [..._battle.dice] : []
+  };
+}
+
+export function applyBattleSyncState(bs) {
+  const modal = document.getElementById('battle-modal');
+  if (!modal) return;
+  if (!bs) {
+    if (_battle) {
+      _battle = null;
+      modal.style.display = 'none';
+    }
+    return;
+  }
+  _battle = {
+    ...bs,
+    acted: new Set(Array.isArray(bs.acted) ? bs.acted : []),
+    dice: Array.isArray(bs.dice) ? [...bs.dice] : []
+  };
+  modal.style.display = 'flex';
+  renderBattleUI();
+}
+
+export function attachBattleGlobals() {
+  window.openBattleUI = openBattleUI;
+  window.closeBattleUI = closeBattleUI;
+  window.handleBattleRetreat = handleBattleRetreat;
+  window.selectBattleStriker = selectBattleStriker;
+  window.rollBattleDie = rollBattleDie;
+  window.rollAllBattleDice = rollAllBattleDice;
+  window.selectBattleDieForReroll = selectBattleDieForReroll;
+  window.useBattleStrategist = useBattleStrategist;
+  window.confirmBattleDice = confirmBattleDice;
+  window.applyBattleDamageTo = applyBattleDamageTo;
+  window.renderBattleUI = renderBattleUI;
+  window.__onBottomDieRolled = onBottomDieRolled;
+  window.rerollBattleMiniDie = rerollBattleMiniDie;
+  window.battleAdjustHp = battleAdjustHp;
+  window.__isBattleOpen = () => !!(_battle && _battle.step !== 'done');
+  window.__getBattleSyncState = getBattleSyncState;
+  window.__applyBattleSyncState = applyBattleSyncState;
+}
