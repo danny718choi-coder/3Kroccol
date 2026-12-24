@@ -29,6 +29,8 @@ const jsFiles = [
   'js/game.js',
   'js/battle.js',
   'js/kangcao.js',
+  'js/chat.js',
+  'js/ai.js',
   'js/net.js'
 ];
 
@@ -36,7 +38,7 @@ const bundledJs = jsFiles
   .map((file) => {
     const code = stripModuleSyntax(read(file));
     if (file === 'js/net.js') {
-      return `/* ===== pre-net globals ===== */\nif (typeof attachBattleGlobals === "function") attachBattleGlobals();\nif (typeof attachKangCaoGlobals === "function") attachKangCaoGlobals();\n\n/* ===== ${file} ===== */\n${code}`;
+      return `/* ===== pre-net globals ===== */\nif (typeof attachBattleGlobals === "function") attachBattleGlobals();\nif (typeof attachKangCaoGlobals === "function") attachKangCaoGlobals();\nif (typeof attachChatGlobals === "function") attachChatGlobals();\nif (typeof attachAIGlobals === "function") attachAIGlobals();\n\n/* ===== ${file} ===== */\n${code}`;
     }
     return `/* ===== ${file} ===== */\n${code}`;
   })
@@ -49,4 +51,4 @@ const outHtml = templateHtml
   .replace('<!-- __INLINE_JS__ -->', `<script>\n${finalJs}\n</script>`);
 
 fs.writeFileSync(path.join(__dirname, 'index.html'), outHtml, 'utf8');
-console.log(`Built self-contained index.html (v1.14): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);
+console.log(`Built self-contained index.html (v1.30): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);

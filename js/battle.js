@@ -329,12 +329,20 @@ export function closeBattleUI(opts = {}) {
   document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = ''; });
   const ended = _battle;
   _battle = null;
-  if (ended && ended.needsAutoRetreat && !opts.skipAutoRetreat) {
-    if (typeof window.retreatInvaders === 'function') window.retreatInvaders();
+  try {
+    if (ended && ended.needsAutoRetreat && !opts.skipAutoRetreat) {
+      if (typeof window.retreatInvaders === 'function') window.retreatInvaders();
+    }
+  } catch (err) {
+    console.warn('[battle] retreatInvaders on close failed:', err);
+  } finally {
+    if (typeof window.clearPendingBattle === 'function') window.clearPendingBattle();
+    else if (typeof window.hideRetreatButton === 'function') window.hideRetreatButton();
+    if (typeof window.recalcVP === 'function') window.recalcVP();
+    if (typeof window.updateIndicator === 'function') window.updateIndicator();
+    if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+    if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
   }
-  if (typeof window.hideRetreatButton === 'function') window.hideRetreatButton();
-  if (typeof window.recalcVP === 'function') window.recalcVP();
-  if (typeof window.updateIndicator === 'function') window.updateIndicator();
 }
 
 export function handleBattleRetreat() {
@@ -862,6 +870,69 @@ export function attachBattleGlobals() {
   window.rerollBattleMiniDie = rerollBattleMiniDie;
   window.battleAdjustHp = battleAdjustHp;
   window.__isBattleOpen = () => !!(_battle && _battle.step !== 'done');
+  window.__getBattleActiveSide = () => {
+    if (!_battle || _battle.step === 'done') return null;
+    if (_battle.step === 'assign_damage') {
+      // The side taking damage chooses which tied max-HP unit takes it (or attacker picks if AI)
+      const defFac = _battle.activeRole === 'defender' ? _battle.attackerFaction : _battle.defenderFaction;
+      return _sideOwnerLabel(defFac) === '曹操方' ? 'cao' : 'anti';
+    }
+    const atkFac = _battle.activeRole === 'defender' ? _battle.defenderFaction : _battle.attackerFaction;
+    return _sideOwnerLabel(atkFac) === '曹操方' ? 'cao' : 'anti';
+  };
   window.__getBattleSyncState = getBattleSyncState;
   window.__applyBattleSyncState = applyBattleSyncState;
+  window.__battleTryAIReroll = function () {
+    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    if (_battle._aiRerolledKey === (_battle.activeStrikerId + '|' + _battle.acted.size)) return false;
+    const strikerId = _battle.activeStrikerId;
+    const { troopConfig, troopState } = window.__gameRef;
+    const cfg = troopConfig[strikerId];
+    if (!cfg) return false;
+    const combat = (troopState[strikerId] && troopState[strikerId].combat) || cfg.combat;
+    const strats = _getAvailableStrategists();
+    if (!strats || strats.length === 0) return false;
+
+    const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const isSideAI = (isCao) => mc[isCao ? 'cao' : 'anti'] === 'ai';
+    const strikerFaction = cfg.faction;
+    const isCaoStriker = _sideOwnerLabel(strikerFaction) === '曹操方';
+    const hitIdx = _battle.dice.findIndex((v) => v !== null && v <= combat);
+    const missIdx = _battle.dice.findIndex((v) => v !== null && v > combat);
+
+    let chosenStrat = null;
+    let chosenDieIdx = -1;
+    // Prefer enemy strategist ONLY if that enemy side is AI (never steal a human's strategist!)
+    if (hitIdx >= 0 && combat <= 3 && isSideAI(!isCaoStriker)) {
+      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
+      chosenDieIdx = hitIdx;
+    }
+    // Else own strategist ONLY if own side is AI
+    if (!chosenStrat && missIdx >= 0 && combat >= 4 && isSideAI(isCaoStriker)) {
+      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') === isCaoStriker);
+      chosenDieIdx = missIdx;
+    }
+    if (!chosenStrat || chosenDieIdx < 0) return false;
+
+    _battle._aiRerolledKey = strikerId + '|' + _battle.acted.size;
+    _battle.selectedDieIdx = chosenDieIdx;
+    useBattleStrategist(chosenStrat.idx);
+    return true;
+  };
+  window.__shouldPauseForHumanBattleReroll = function () {
+    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const strikerId = _battle.activeStrikerId;
+    const { troopConfig, troopState } = window.__gameRef;
+    const cfg = troopConfig[strikerId];
+    if (!cfg) return false;
+    const combat = (troopState[strikerId] && troopState[strikerId].combat) || cfg.combat;
+    const isCaoStriker = _sideOwnerLabel(cfg.faction) === '曹操方';
+    const oppSide = isCaoStriker ? 'anti' : 'cao';
+    if (mc[oppSide] !== 'human') return false;
+    const hasHit = _battle.dice.some((v) => v !== null && v <= combat);
+    if (!hasHit) return false;
+    const strats = _getAvailableStrategists();
+    return strats.some((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
+  };
 }

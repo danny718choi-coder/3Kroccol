@@ -88,7 +88,7 @@ function _kcSyncToBottomDice(v1, v2) {
 }
 
 function _kcGetFactionColumn(faction) {
-  const piece = document.querySelector(`.chess-piece.piece-${faction}`);
+  const piece = document.querySelector(`.chess-piece.piece-${faction}:not(.kc-chess-clone)`);
   if (!piece) return 'eliminated';
   const content = piece.parentElement && piece.parentElement.closest('.diplo-content');
   if (!content) return 'eliminated';
@@ -272,6 +272,12 @@ export function isKangCaoOpen() {
 }
 
 export function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
+  // Never overlap 抗曹判定 modal on top of an active Battle modal
+  const bm = document.getElementById('battle-modal');
+  if (bm && bm.style.display !== 'none') {
+    if (typeof window.showToast === 'function') window.showToast('請先完成目前戰鬥，再進行抗曹判定');
+    return;
+  }
   const modal = document.getElementById('kangcao-modal');
   if (!modal) return;
   const [d1, d2] = _kcReadBottomDice();
@@ -298,6 +304,7 @@ export function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
   modal.style.display = 'flex';
   _bindKangCaoDrag();
   renderKangCaoUI();
+  if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
   if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
 }
 
@@ -306,6 +313,7 @@ export function closeKangCaoUI(skipSync = false) {
   if (modal) modal.style.display = 'none';
   _kcState = null;
   if (!skipSync && typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+  if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
 }
 
 export function rollKangCaoPopup(isReroll = false) {
@@ -372,7 +380,7 @@ export function selectKangCaoFaction(faction) {
   if (col === 'eliminated') return;
 
   if (col === 'liancao' || col === 'zhongli') {
-    const piece = document.querySelector(`.chess-piece.piece-${faction}`);
+    const piece = document.querySelector(`.chess-piece.piece-${faction}:not(.kc-chess-clone)`);
     if (!piece || !_kcCanMoveDown(faction)) return;
     if (typeof window.__forceResolveKangCaoPiece === 'function') {
       window.__forceResolveKangCaoPiece(piece);
@@ -727,6 +735,7 @@ export function attachKangCaoGlobals() {
   window.__openKangCaoUI = openKangCaoUI;
   window.__closeKangCaoUI = closeKangCaoUI;
   window.__isKangCaoOpen = isKangCaoOpen;
+  window.__getKangCaoStep = () => (_kcState ? _kcState.step : null);
   window.__getKangCaoSyncState = getKangCaoSyncState;
   window.__applyKangCaoSyncState = applyKangCaoSyncState;
 }

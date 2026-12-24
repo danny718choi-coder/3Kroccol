@@ -66,7 +66,7 @@ function bigLogSnapshot(){
     troops[id] = [troopConfig[id].faction, st.hp, st.maxHp, st.combat, st.location];
   }
   const diplo = {};
-  document.querySelectorAll('.chess-piece').forEach(p => {
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(p => {
     const fac = getFactionFromPiece(p);
     if(!fac) return;
     const content = p.parentElement && p.parentElement.closest('.diplo-content');
@@ -154,6 +154,7 @@ function clearBigLog(){
    Game mode — who plays each side: 'human' or 'ai'
    ══════════════════════════════════════════════════════════════════ */
 const modeConfig = { cao: 'human', anti: 'human' };
+window.__modeConfig = modeConfig;
 let aiRunning = false;
 let aiPaused = false;
 let aiAwaitingAdvance = false;     // ★ ADD THIS
@@ -294,6 +295,7 @@ function startModeGame(){
 }
 
 function scheduleAICheck(){ setTimeout(maybeRunAI, 60); }
+window.scheduleAICheck = scheduleAICheck;
 
 function sideOfPlayerTurn(){
   // stateSequence[idx].color is the "first-player" coloring for this index.
@@ -551,8 +553,11 @@ function maybeRunAI(){
   if(!gameStarted || gameOver) return;
   if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
   if(aiAwaitingAdvance) return;              // ★ NEW — one action per round
+  const kcOpen = typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen();
+  const bmEl = document.getElementById('battle-modal');
+  const bmOpen = !!(bmEl && bmEl.style.display !== 'none');
   const side = sideOfPlayerTurn();
-  if(modeConfig[side] !== 'ai') return;
+  if(modeConfig[side] !== 'ai' && !(hasAnyAI() && (kcOpen || bmOpen))) return;
   aiRunning = true;
   updateAIStatusBar();
   setTimeout(() => {
@@ -1082,7 +1087,7 @@ for(const id in troopState){
 // No useful consolidation → fall through to 拉攏 / advance.
 
   // ── 5. 拉攏 — last resort
-  for(const piece of document.querySelectorAll('.chess-piece')){
+  for(const piece of document.querySelectorAll('.chess-piece:not(.kc-chess-clone)')){
     const srcContent = piece.parentElement && piece.parentElement.closest('.diplo-content');
     if(!srcContent || srcContent.id === 'eliminated-content') continue;
     const faction = getFactionFromPiece(piece);
@@ -1141,7 +1146,7 @@ function aiShouldRerollKangCao(){
   const v2 = parseInt(dice[1].dataset.value) || 1;
   const side = sideOfPlayerTurn();
   let friendCount = 0, enemyCount = 0;
-  document.querySelectorAll('.chess-piece').forEach(piece => {
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(piece => {
     const icon = piece.querySelector('.dice-icon');
     if(!icon) return;
     const v = parseInt(icon.dataset.dice);
@@ -1163,18 +1168,223 @@ function aiShouldRerollKangCao(){
   return friendCount <= enemyCount;
 }
 
+
+/* ── Human-like AI UI click helper with strict single-flight lock (v1.23) ── */
+let _aiClickInFlight = false;
+function aiVisualClick(el, delayAfterMs = 680){
+  if(!el || _aiClickInFlight) return false;
+  _aiClickInFlight = true;
+  el.classList.add('ai-click-pulse');
+  setTimeout(()=>{
+    try { el.classList.remove('ai-click-pulse'); } catch(e){}
+    try { el.click(); } catch(e){ console.warn('[ai] click failed:', e); }
+    setTimeout(()=>{
+      _aiClickInFlight = false;
+      scheduleAICheck();
+    }, delayAfterMs);
+  }, 320);
+  return true;
+}
+
+function aiStepKangCaoModal(){
+  const modal = document.getElementById('kangcao-modal');
+  if(!modal || modal.style.display === 'none') return false;
+  const kcStep = typeof window.__getKangCaoStep === 'function' ? window.__getKangCaoStep() : null;
+
+  // 1. Roll button (belongs to Anti-Cao AI whenever modeConfig.anti === 'ai')
+  const rollBtn = modal.querySelector('#kangcao-dice-area button.primary');
+  if(rollBtn && !rollBtn.disabled){
+    if(modeConfig.anti === 'ai') return aiVisualClick(rollBtn, 850);
+    return false;
+  }
+
+  // 2. Reroll prompt: ONLY drive ask_cao when Cao is AI, and ask_anti when Anti is AI!
+  const rerollPrompt = modal.querySelector('.kc-reroll-prompt');
+  if(rerollPrompt){
+    if(kcStep === 'ask_cao' && modeConfig.cao !== 'ai') return false;
+    if(kcStep === 'ask_anti' && modeConfig.anti !== 'ai') return false;
+    const strats = Array.from(rerollPrompt.querySelectorAll('.kc-strat-wrap'));
+    const passBtn = rerollPrompt.querySelector('.kangcao-pass-btn');
+    if(strats.length > 0 && Math.random() < 0.25){
+      return aiVisualClick(strats[Math.floor(Math.random() * strats.length)], 900);
+    }
+    if(passBtn) return aiVisualClick(passBtn, 620);
+    return false;
+  }
+
+  // 3. Resolution / Recruit choices belong to Anti-Cao
+  if(modeConfig.anti !== 'ai') return false;
+
+  const recruitBtn = modal.querySelector('.kc-recruit-actions button.primary');
+  if(recruitBtn) return aiVisualClick(recruitBtn, 720);
+
+  // 4. Pick an enabled diplomacy piece (Rule 9 priority already enforced by UI)
+  const pieces = Array.from(modal.querySelectorAll('.kc-piece-wrap:not(.is-disabled):not(.is-locked)'));
+  if(pieces.length > 0){
+    const pick = pieces[Math.floor(Math.random() * pieces.length)];
+    return aiVisualClick(pick, 720);
+  }
+
+  // 5. Fallback: pass / close
+  const passAll = modal.querySelector('#kangcao-footer-actions .kangcao-pass-btn');
+  if(passAll) return aiVisualClick(passAll, 620);
+  const closeBtn = modal.querySelector('.kangcao-close-btn');
+  if(closeBtn) return aiVisualClick(closeBtn, 500);
+  return false;
+}
+
+function aiStepBattleModal(){
+  const modal = document.getElementById('battle-modal');
+  if(!modal || modal.style.display === 'none') return false;
+
+  // 1. Battle done → click close / confirm retreat button
+  const closeBtn = document.getElementById('battle-close-btn');
+  if(closeBtn && closeBtn.style.display !== 'none') return aiVisualClick(closeBtn, 750);
+
+  // 2. Pick striker (glowing eligible piece)
+  const striker = modal.querySelector('.battle-piece-slot.is-eligible .battle-piece-stage');
+  if(striker) return aiVisualClick(striker, 650);
+
+  // 3a. Before clicking 確認結果, let AI smartly spend a Rule 11 strategist reroll if valuable
+  const primaryBtn = modal.querySelector('#battle-dice-area button.battle-action-btn.primary');
+  if(primaryBtn && !primaryBtn.disabled && primaryBtn.textContent.includes('確認')){
+    if(typeof window.__battleTryAIReroll === 'function' && window.__battleTryAIReroll()){
+      setTimeout(()=>scheduleAICheck(), 900);
+      return true;
+    }
+  }
+
+  // 3b. Before AI auto-confirms dice, pause if the opposing HUMAN side has an unflipped strategist & a hit to reroll!
+  if(primaryBtn && !primaryBtn.disabled && primaryBtn.textContent.includes('確認')){
+    if(typeof window.__shouldPauseForHumanBattleReroll === 'function' && window.__shouldPauseForHumanBattleReroll()){
+      return false;
+    }
+  }
+  if(primaryBtn && !primaryBtn.disabled) return aiVisualClick(primaryBtn, 850);
+
+  // 4. Assign damage (click highlighted highest-HP enemy target)
+  const dmgTarget = modal.querySelector('.battle-piece-slot.is-damage-target .battle-piece-stage');
+  if(dmgTarget) return aiVisualClick(dmgTarget, 650);
+
+  // 5. Fallback: click any minus button on a damage-target slot
+  const minusBtn = modal.querySelector('.battle-piece-slot.is-damage-target .troop-buttons button:last-child');
+  if(minusBtn) return aiVisualClick(minusBtn, 650);
+
+  return false;
+}
+
 function aiTakeTurn(){
   if(!gameStarted || gameOver) return;
   if(aiPaused) return;
+  // Never start another action while a visual click animation/delay is already pending!
+  if(_aiClickInFlight) return;
+
+  // ── 0a. Drive closable 抗曹判定 pop-out visibly like a human (always return while open!)
+  if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()
+     && (modeConfig.cao === 'ai' || modeConfig.anti === 'ai')){
+    aiStepKangCaoModal();
+    return;
+  }
+
+  // ── 0b. Drive Battle UI visibly — in AI vs AI drive both sides; in Human vs AI drive only the AI's own side!
+  {
+    const bm = document.getElementById('battle-modal');
+    if(bm && bm.style.display !== 'none'){
+      const isBothAI = modeConfig.cao === 'ai' && modeConfig.anti === 'ai';
+      const activeBattleSide = typeof window.__getBattleActiveSide === 'function' ? window.__getBattleActiveSide() : null;
+      const shouldAIDriveBattle = isBothAI || (activeBattleSide && modeConfig[activeBattleSide] === 'ai');
+      if(shouldAIDriveBattle){
+        aiStepBattleModal();
+      }
+      return; // ALWAYS pause outer turn loop while Battle UI is open
+    }
+  }
+
   if(modeConfig[sideOfPlayerTurn()] !== 'ai') return;
 
-  // ── 0. Battle pending → resolve in AI v AI
+  // ── 0c. If pendingBattle exists in AI vs AI without modal open, OPEN the Battle UI visibly!
   if(typeof pendingBattle !== 'undefined' && pendingBattle
      && modeConfig.cao === 'ai' && modeConfig.anti === 'ai'){
+    const bm = document.getElementById('battle-modal');
+    if(bm && bm.style.display !== 'none'){
+      if(aiStepBattleModal()) return;
+    }
+    if(typeof window.openBattleUI === 'function'){
+      window.openBattleUI(pendingBattle);
+      const bmAfter = document.getElementById('battle-modal');
+      if(bmAfter && bmAfter.style.display !== 'none'){
+        scheduleAICheck();
+        return;
+      }
+    }
+    // Only fall back to silent auto-resolve if Battle UI could not open
     resolveBattleAI();
-    // Battle resolve doesn't advance the round → keep the turn going.
     scheduleAICheck();
     return;
+  }
+
+
+/* ── Execute action chosen by multi-ply lookahead AI (js/ai.js, v1.18) ── */
+function aiExecuteLookaheadAction(action){
+  if(!action || action.type === 'pass') return false;
+  if(action.type === 'diplo'){
+    const piece = document.querySelector('.chess-piece.piece-' + action.faction + ':not(.kc-chess-clone)');
+    const destId = action.to === 'liancao' ? 'content-liancao' : (action.to === 'zhongli' ? 'content-zhongli' : 'content-fancao');
+    const destArea = document.getElementById(destId)?.querySelector('.piece-area');
+    if(!piece || !destArea || destArea.children.length >= 4) return false;
+    destArea.appendChild(piece);
+    piece.classList.add('flipped');
+    if(typeof updateDiploHeights === 'function') updateDiploHeights();
+    if(typeof scheduleAutoSave === 'function') scheduleAutoSave();
+    advanceRoundState();
+    return true;
+  }
+  if(action.type === 'heal'){
+    changeTroopHp(action.troopId, 1, { stopPropagation() {} });
+    advanceRoundState();
+    return true;
+  }
+  if(action.type === 'deploy'){
+    const w = document.getElementById('tw-' + action.troopId);
+    const p = document.getElementById(action.target);
+    if(!w || !p) return false;
+    dropTroopOnProvince(w, p, true);
+    advanceRoundState();
+    return true;
+  }
+  if(action.type === 'move' || action.type === 'attack'){
+    const dst = document.getElementById(action.to);
+    if(!dst || !Array.isArray(action.troopIds) || action.troopIds.length === 0) return false;
+    for(const id of action.troopIds){
+      const w = document.getElementById('tw-' + id);
+      if(w) dropTroopOnProvince(w, dst, true);
+    }
+    if(action.type === 'move'){
+      advanceRoundState();
+    } else if(action.type === 'attack' && pendingBattle && modeConfig.cao === 'ai' && modeConfig.anti === 'ai' && typeof window.openBattleUI === 'function'){
+      window.openBattleUI(pendingBattle);
+    }
+    return true;
+  }
+  return false;
+}
+
+  // ── 0d. Multi-ply Alpha-Beta Lookahead AI (js/ai.js, v1.18)
+  if(window.__aiEngine && typeof window.__aiEngine.searchBestAction === 'function'){
+    const sim = window.__aiEngine.buildSimStateFromDOM();
+    if(sim){
+      const side = sideOfPlayerTurn();
+      const res = window.__aiEngine.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 7, timeBudgetMs: 1200 });
+      console.log('[ai-lookahead]', side, res.reasoning);
+      const statusEl = document.getElementById('ai-status-text');
+      if(statusEl) statusEl.textContent = (side === 'cao' ? '曹操 AI：' : '反曹 AI：') + res.reasoning;
+      if(res.bestAction && res.bestAction.type !== 'pass'){
+        if(aiExecuteLookaheadAction(res.bestAction)){
+          scheduleAICheck();
+          return;
+        }
+      }
+    }
   }
 
   // ── 1. 抗曹 needs roll
@@ -1747,7 +1957,7 @@ function highlightKangCaoTargets(d1, d2){
   // ── Step 1: collect every 立場棋 whose dice matches the roll, split by column ──
   const movableRolled = [];    // in 聯曹 or 中立 → can move down (拉攏)
   const fancaoRolled  = [];    // already in 反曹 → only 徵召 available
-  document.querySelectorAll('.chess-piece').forEach(piece => {
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(piece => {
     const icon = piece.querySelector('.dice-icon');
     if(!icon) return;
     const v = parseInt(icon.dataset.dice);
@@ -2240,6 +2450,10 @@ function endGame(){
 function closeGameOverBanner(){
   const banner = document.getElementById('game-over-banner');
   if(banner) banner.classList.remove('show');
+  const board = document.getElementById('game-board');
+  if(board) board.style.pointerEvents = '';
+  aiRunning = false;
+  updateAIStatusBar();
 }
 
 function autoFlipPieces(){document.querySelectorAll('#content-liancao .chess-piece, #content-zhongli .chess-piece').forEach(p=>p.classList.remove('flipped'))}
@@ -3405,6 +3619,11 @@ function repositionRetreatButton(){
 function hideRetreatButton(){
   document.querySelectorAll('.retreat-btn').forEach(b => b.remove());
 }
+function clearPendingBattle(){
+  pendingBattle = null;
+  hideRetreatButton();
+}
+window.clearPendingBattle = clearPendingBattle;
 
 function retreatInvaders(event){
   if (event) event.stopPropagation();
@@ -3888,7 +4107,7 @@ function captureGameState(){
       changed:(c.maxHp!==d.maxHp||c.combat!==d.combat||(!!c.cavalry)!==d.cavalry)
     };
   }
-  document.querySelectorAll('.chess-piece').forEach(p=>{
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(p=>{
     let faction='';
     ['liubei','liubiao','zhangxiu','zhangyang','yuanshu','lvbu'].forEach(f=>{
       if(p.classList.contains('piece-'+f)) faction=f;
@@ -4336,7 +4555,7 @@ function renderSettings(){
 
   /* Current area + flipped state for each 立場棋 */
   const factionAreas = {};
-  document.querySelectorAll('.chess-piece').forEach(p=>{
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(p=>{
     let faction='';
     ['liubei','liubiao','zhangxiu','zhangyang','yuanshu','lvbu'].forEach(f=>{
       if(p.classList.contains('piece-'+f)) faction=f;

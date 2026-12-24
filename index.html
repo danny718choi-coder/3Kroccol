@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.14</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.30</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -1414,38 +1414,153 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   cursor: pointer;
 }
 
-/* ==== iPhone Landscape Fix: keep map + diplo + strategist visible ==== */
+/* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --dice-size: 52px;
+    --btn-size: 52px;
+  }
   body {
-    padding-bottom: 12px;
+    padding-bottom: 8px;
+  }
+  /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
+  .game-wrapper, #game-board {
+    padding-right: 68px !important;
+    box-sizing: border-box;
+  }
+  #round-bar {
+    --rb-box: 46px !important;
+    width: 60px !important;
+    right: 4px !important;
+    top: 4px !important;
+    padding: 6px 4px !important;
+    max-height: 96vh !important;
+    overflow-y: auto !important;
+    font-size: 10px !important;
+  }
+  #round-bar .auto-check {
+    font-size: 9px !important;
+    gap: 2px !important;
+  }
+  #round-bar .auto-check input {
+    width: 12px !important;
+    height: 12px !important;
+  }
+  .rule-text {
+    font-size: 12px !important;
+    padding: 5px 10px !important;
+    line-height: 1.4 !important;
+  }
+  .rule-text .rule-title {
+    font-size: 13px !important;
   }
   .bottom-controls-row {
     display: flex !important;
     flex-direction: row !important;
     align-items: center !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
     flex-wrap: nowrap !important;
     gap: 8px !important;
     position: sticky;
     bottom: 0;
     z-index: 400;
-    background: rgba(20, 24, 30, 0.94);
-    padding: 4px 8px !important;
+    background: rgba(20, 24, 30, 0.96);
+    padding: 4px 70px 4px 8px !important;
     border-top: 1px solid #445061;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
   .strategist-section {
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    overflow-x: auto !important;
-    max-width: 68vw !important;
-    flex-shrink: 1 !important;
+    margin-top: 0 !important;
+    padding: 4px 6px !important;
+    gap: 6px !important;
+    overflow: visible !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
   }
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
+    gap: 5px !important;
+    align-items: center !important;
+  }
+  .strategist-section .strategist-piece {
+    width: 50px !important;
+    height: 50px !important;
+    position: relative !important;
+    flex: 0 0 50px !important;
+  }
+  .strategist-section .strategist-piece .strat-outer-flip {
+    width: 110px !important;
+    height: 110px !important;
+    transform: scale(0.455) !important;
+    transform-origin: top left !important;
+  }
+  .strategist-section .strategist-piece.flipped .strat-outer-flip {
+    transform: scale(0.455) rotateY(180deg) !important;
+  }
+  /* Compact Battle UI so banner + both sides + dice + buttons fit on one phone screen */
+  .battle-panel {
+    width: min(92vw, 760px) !important;
+    max-height: 94vh !important;
+    padding: 8px 10px !important;
     gap: 6px !important;
-    transform-origin: left center;
+    overflow-y: auto !important;
+  }
+  .battle-banner {
+    font-size: 13px !important;
+    padding: 5px 10px !important;
+  }
+  .battle-columns {
+    gap: 8px !important;
+  }
+  .battle-col-title {
+    font-size: 12px !important;
+    margin-bottom: 4px !important;
+  }
+  .battle-piece-grid {
+    gap: 6px !important;
+    padding: 2px !important;
+  }
+  .battle-piece-slot {
+    padding: 3px !important;
+    gap: 2px !important;
+  }
+  .battle-piece-stage {
+    width: 72px !important;
+    height: 66px !important;
+    position: relative !important;
+    overflow: hidden !important;
+  }
+  .battle-piece-slot .troop-wrapper.in-battle {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    transform: scale(0.56) !important;
+    transform-origin: top left !important;
+    margin: 0 !important;
+  }
+  .battle-footer {
+    padding-top: 6px !important;
+    gap: 8px !important;
+  }
+  .battle-die-big {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  .battle-die-dots {
+    padding: 5px !important;
+  }
+  .battle-die-dots .dot {
+    width: 6px !important;
+    height: 6px !important;
+  }
+  .battle-action-btn, .battle-retreat-btn {
+    padding: 5px 10px !important;
+    font-size: 12px !important;
   }
 }
 
@@ -1984,23 +2099,218 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 }
 
 /* ── 羽扇 (feather fan) icon on every strategist inner square top-right corner (v1.14) ── */
-.strategist-piece:not(#emperor-piece) .strategist-inner {
+.strategist-piece:not(#emperor-piece) .strategist-inner,
+.strategist-piece:not(#emperor-piece) .strategist-inner-back {
   position: relative;
 }
-.strategist-piece:not(#emperor-piece) .strategist-inner::after {
+.strategist-piece:not(#emperor-piece) .strategist-inner::after,
+.strategist-piece:not(#emperor-piece) .strategist-inner-back::after {
   content: "";
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 24px;
-  height: 24px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e293b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22v-9'/%3E%3Cpath d='M12 13C7.5 11.5 4.5 8 5.5 3.8C7.8 2.4 10 2 12 2s4.2.4 6.5 1.8C19.5 8 16.5 11.5 12 13z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Cpath d='M12 13V2.5'/%3E%3Cpath d='M12 13L8.2 3.8'/%3E%3Cpath d='M12 13l3.8-9.2'/%3E%3C/svg%3E");
+  top: 1px;
+  right: 1px;
+  width: 30px;
+  height: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e293b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22.5v-3.5' stroke-width='2.1'/%3E%3Cpath d='M12 19C4 17.5 1.2 11.2 2.4 4.8C5.6 1.8 8.8 1 12 1s6.4.8 9.6 3.8C22.8 11.2 20 17.5 12 19z' fill='%23ffffff' fill-opacity='0.94'/%3E%3Cpath d='M12 19V1.5'/%3E%3Cpath d='M12 19L6.5 3.6'/%3E%3Cpath d='M12 19l5.5-15.4'/%3E%3Cpath d='M12 19L3.5 9.2'/%3E%3Cpath d='M12 19l8.5-9.8'/%3E%3C/svg%3E");
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
   transform: rotate(45deg);
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 0.94;
+}
+
+/* ── Sanguosha-style Bottom-Left Expandable Chat (v1.15) ── */
+.sg-chat-widget {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 19500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: inherit;
+}
+.sg-chat-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid #FFD700;
+  background: linear-gradient(180deg, #1e293b, #0f172a);
+  color: #fde68a;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.sg-chat-toggle:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(255, 215, 0, 0.35);
+}
+.sg-chat-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #0f172a;
+}
+.sg-chat-drawer {
+  width: min(320px, 88vw);
+  height: 360px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid rgba(255, 215, 0, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f8fafc;
+}
+.sg-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(30, 41, 59, 0.95);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+  font-size: 14px;
+  font-weight: 800;
+  color: #FFD700;
+}
+.sg-chat-close {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.sg-chat-close:hover { color: #ef4444; }
+.sg-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sg-chat-empty {
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 24px;
+}
+.sg-chat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.85);
+  border-left: 3px solid #64748b;
+}
+.sg-chat-msg.is-cao { border-left-color: #6fb6ff; }
+.sg-chat-msg.is-anti { border-left-color: #fb923c; }
+.sg-chat-sender {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.sg-chat-msg.is-cao .sg-chat-sender { color: #93c5fd; }
+.sg-chat-msg.is-anti .sg-chat-sender { color: #fdba74; }
+.sg-chat-text {
+  font-size: 13px;
+  color: #f8fafc;
+  word-break: break-word;
+}
+.sg-chat-text.is-emoji {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.sg-chat-quick {
+  padding: 6px 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sg-chat-emojis, .sg-chat-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sg-emoji-btn {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.9);
+  border-radius: 6px;
+  font-size: 17px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.sg-emoji-btn:hover { border-color: #FFD700; }
+.sg-phrase-btn {
+  border: 1px solid rgba(255, 215, 0, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  color: #fde68a;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.sg-phrase-btn:hover { background: rgba(180, 83, 9, 0.45); }
+.sg-chat-input-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.95);
+}
+.sg-chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 13px;
+  outline: none;
+}
+.sg-chat-input:focus { border-color: #FFD700; }
+.sg-chat-send {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #FFD700;
+  background: linear-gradient(180deg, #c8a040, #8a6020);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ── AI human-like click indicator ring (v1.16) ── */
+.ai-click-pulse {
+  outline: 3px solid #FFD700 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.95) !important;
+  transform: scale(1.04) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease !important;
 }
 
 </style>
@@ -3275,7 +3585,7 @@ function bigLogSnapshot(){
     troops[id] = [troopConfig[id].faction, st.hp, st.maxHp, st.combat, st.location];
   }
   const diplo = {};
-  document.querySelectorAll('.chess-piece').forEach(p => {
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(p => {
     const fac = getFactionFromPiece(p);
     if(!fac) return;
     const content = p.parentElement && p.parentElement.closest('.diplo-content');
@@ -3363,6 +3673,7 @@ function clearBigLog(){
    Game mode — who plays each side: 'human' or 'ai'
    ══════════════════════════════════════════════════════════════════ */
 const modeConfig = { cao: 'human', anti: 'human' };
+window.__modeConfig = modeConfig;
 let aiRunning = false;
 let aiPaused = false;
 let aiAwaitingAdvance = false;     // ★ ADD THIS
@@ -3503,6 +3814,7 @@ function startModeGame(){
 }
 
 function scheduleAICheck(){ setTimeout(maybeRunAI, 60); }
+window.scheduleAICheck = scheduleAICheck;
 
 function sideOfPlayerTurn(){
   // stateSequence[idx].color is the "first-player" coloring for this index.
@@ -3760,8 +4072,11 @@ function maybeRunAI(){
   if(!gameStarted || gameOver) return;
   if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
   if(aiAwaitingAdvance) return;              // ★ NEW — one action per round
+  const kcOpen = typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen();
+  const bmEl = document.getElementById('battle-modal');
+  const bmOpen = !!(bmEl && bmEl.style.display !== 'none');
   const side = sideOfPlayerTurn();
-  if(modeConfig[side] !== 'ai') return;
+  if(modeConfig[side] !== 'ai' && !(hasAnyAI() && (kcOpen || bmOpen))) return;
   aiRunning = true;
   updateAIStatusBar();
   setTimeout(() => {
@@ -4291,7 +4606,7 @@ for(const id in troopState){
 // No useful consolidation → fall through to 拉攏 / advance.
 
   // ── 5. 拉攏 — last resort
-  for(const piece of document.querySelectorAll('.chess-piece')){
+  for(const piece of document.querySelectorAll('.chess-piece:not(.kc-chess-clone)')){
     const srcContent = piece.parentElement && piece.parentElement.closest('.diplo-content');
     if(!srcContent || srcContent.id === 'eliminated-content') continue;
     const faction = getFactionFromPiece(piece);
@@ -4350,7 +4665,7 @@ function aiShouldRerollKangCao(){
   const v2 = parseInt(dice[1].dataset.value) || 1;
   const side = sideOfPlayerTurn();
   let friendCount = 0, enemyCount = 0;
-  document.querySelectorAll('.chess-piece').forEach(piece => {
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(piece => {
     const icon = piece.querySelector('.dice-icon');
     if(!icon) return;
     const v = parseInt(icon.dataset.dice);
@@ -4372,18 +4687,223 @@ function aiShouldRerollKangCao(){
   return friendCount <= enemyCount;
 }
 
+
+/* ── Human-like AI UI click helper with strict single-flight lock (v1.23) ── */
+let _aiClickInFlight = false;
+function aiVisualClick(el, delayAfterMs = 680){
+  if(!el || _aiClickInFlight) return false;
+  _aiClickInFlight = true;
+  el.classList.add('ai-click-pulse');
+  setTimeout(()=>{
+    try { el.classList.remove('ai-click-pulse'); } catch(e){}
+    try { el.click(); } catch(e){ console.warn('[ai] click failed:', e); }
+    setTimeout(()=>{
+      _aiClickInFlight = false;
+      scheduleAICheck();
+    }, delayAfterMs);
+  }, 320);
+  return true;
+}
+
+function aiStepKangCaoModal(){
+  const modal = document.getElementById('kangcao-modal');
+  if(!modal || modal.style.display === 'none') return false;
+  const kcStep = typeof window.__getKangCaoStep === 'function' ? window.__getKangCaoStep() : null;
+
+  // 1. Roll button (belongs to Anti-Cao AI whenever modeConfig.anti === 'ai')
+  const rollBtn = modal.querySelector('#kangcao-dice-area button.primary');
+  if(rollBtn && !rollBtn.disabled){
+    if(modeConfig.anti === 'ai') return aiVisualClick(rollBtn, 850);
+    return false;
+  }
+
+  // 2. Reroll prompt: ONLY drive ask_cao when Cao is AI, and ask_anti when Anti is AI!
+  const rerollPrompt = modal.querySelector('.kc-reroll-prompt');
+  if(rerollPrompt){
+    if(kcStep === 'ask_cao' && modeConfig.cao !== 'ai') return false;
+    if(kcStep === 'ask_anti' && modeConfig.anti !== 'ai') return false;
+    const strats = Array.from(rerollPrompt.querySelectorAll('.kc-strat-wrap'));
+    const passBtn = rerollPrompt.querySelector('.kangcao-pass-btn');
+    if(strats.length > 0 && Math.random() < 0.25){
+      return aiVisualClick(strats[Math.floor(Math.random() * strats.length)], 900);
+    }
+    if(passBtn) return aiVisualClick(passBtn, 620);
+    return false;
+  }
+
+  // 3. Resolution / Recruit choices belong to Anti-Cao
+  if(modeConfig.anti !== 'ai') return false;
+
+  const recruitBtn = modal.querySelector('.kc-recruit-actions button.primary');
+  if(recruitBtn) return aiVisualClick(recruitBtn, 720);
+
+  // 4. Pick an enabled diplomacy piece (Rule 9 priority already enforced by UI)
+  const pieces = Array.from(modal.querySelectorAll('.kc-piece-wrap:not(.is-disabled):not(.is-locked)'));
+  if(pieces.length > 0){
+    const pick = pieces[Math.floor(Math.random() * pieces.length)];
+    return aiVisualClick(pick, 720);
+  }
+
+  // 5. Fallback: pass / close
+  const passAll = modal.querySelector('#kangcao-footer-actions .kangcao-pass-btn');
+  if(passAll) return aiVisualClick(passAll, 620);
+  const closeBtn = modal.querySelector('.kangcao-close-btn');
+  if(closeBtn) return aiVisualClick(closeBtn, 500);
+  return false;
+}
+
+function aiStepBattleModal(){
+  const modal = document.getElementById('battle-modal');
+  if(!modal || modal.style.display === 'none') return false;
+
+  // 1. Battle done → click close / confirm retreat button
+  const closeBtn = document.getElementById('battle-close-btn');
+  if(closeBtn && closeBtn.style.display !== 'none') return aiVisualClick(closeBtn, 750);
+
+  // 2. Pick striker (glowing eligible piece)
+  const striker = modal.querySelector('.battle-piece-slot.is-eligible .battle-piece-stage');
+  if(striker) return aiVisualClick(striker, 650);
+
+  // 3a. Before clicking 確認結果, let AI smartly spend a Rule 11 strategist reroll if valuable
+  const primaryBtn = modal.querySelector('#battle-dice-area button.battle-action-btn.primary');
+  if(primaryBtn && !primaryBtn.disabled && primaryBtn.textContent.includes('確認')){
+    if(typeof window.__battleTryAIReroll === 'function' && window.__battleTryAIReroll()){
+      setTimeout(()=>scheduleAICheck(), 900);
+      return true;
+    }
+  }
+
+  // 3b. Before AI auto-confirms dice, pause if the opposing HUMAN side has an unflipped strategist & a hit to reroll!
+  if(primaryBtn && !primaryBtn.disabled && primaryBtn.textContent.includes('確認')){
+    if(typeof window.__shouldPauseForHumanBattleReroll === 'function' && window.__shouldPauseForHumanBattleReroll()){
+      return false;
+    }
+  }
+  if(primaryBtn && !primaryBtn.disabled) return aiVisualClick(primaryBtn, 850);
+
+  // 4. Assign damage (click highlighted highest-HP enemy target)
+  const dmgTarget = modal.querySelector('.battle-piece-slot.is-damage-target .battle-piece-stage');
+  if(dmgTarget) return aiVisualClick(dmgTarget, 650);
+
+  // 5. Fallback: click any minus button on a damage-target slot
+  const minusBtn = modal.querySelector('.battle-piece-slot.is-damage-target .troop-buttons button:last-child');
+  if(minusBtn) return aiVisualClick(minusBtn, 650);
+
+  return false;
+}
+
 function aiTakeTurn(){
   if(!gameStarted || gameOver) return;
   if(aiPaused) return;
+  // Never start another action while a visual click animation/delay is already pending!
+  if(_aiClickInFlight) return;
+
+  // ── 0a. Drive closable 抗曹判定 pop-out visibly like a human (always return while open!)
+  if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()
+     && (modeConfig.cao === 'ai' || modeConfig.anti === 'ai')){
+    aiStepKangCaoModal();
+    return;
+  }
+
+  // ── 0b. Drive Battle UI visibly — in AI vs AI drive both sides; in Human vs AI drive only the AI's own side!
+  {
+    const bm = document.getElementById('battle-modal');
+    if(bm && bm.style.display !== 'none'){
+      const isBothAI = modeConfig.cao === 'ai' && modeConfig.anti === 'ai';
+      const activeBattleSide = typeof window.__getBattleActiveSide === 'function' ? window.__getBattleActiveSide() : null;
+      const shouldAIDriveBattle = isBothAI || (activeBattleSide && modeConfig[activeBattleSide] === 'ai');
+      if(shouldAIDriveBattle){
+        aiStepBattleModal();
+      }
+      return; // ALWAYS pause outer turn loop while Battle UI is open
+    }
+  }
+
   if(modeConfig[sideOfPlayerTurn()] !== 'ai') return;
 
-  // ── 0. Battle pending → resolve in AI v AI
+  // ── 0c. If pendingBattle exists in AI vs AI without modal open, OPEN the Battle UI visibly!
   if(typeof pendingBattle !== 'undefined' && pendingBattle
      && modeConfig.cao === 'ai' && modeConfig.anti === 'ai'){
+    const bm = document.getElementById('battle-modal');
+    if(bm && bm.style.display !== 'none'){
+      if(aiStepBattleModal()) return;
+    }
+    if(typeof window.openBattleUI === 'function'){
+      window.openBattleUI(pendingBattle);
+      const bmAfter = document.getElementById('battle-modal');
+      if(bmAfter && bmAfter.style.display !== 'none'){
+        scheduleAICheck();
+        return;
+      }
+    }
+    // Only fall back to silent auto-resolve if Battle UI could not open
     resolveBattleAI();
-    // Battle resolve doesn't advance the round → keep the turn going.
     scheduleAICheck();
     return;
+  }
+
+
+/* ── Execute action chosen by multi-ply lookahead AI (js/ai.js, v1.18) ── */
+function aiExecuteLookaheadAction(action){
+  if(!action || action.type === 'pass') return false;
+  if(action.type === 'diplo'){
+    const piece = document.querySelector('.chess-piece.piece-' + action.faction + ':not(.kc-chess-clone)');
+    const destId = action.to === 'liancao' ? 'content-liancao' : (action.to === 'zhongli' ? 'content-zhongli' : 'content-fancao');
+    const destArea = document.getElementById(destId)?.querySelector('.piece-area');
+    if(!piece || !destArea || destArea.children.length >= 4) return false;
+    destArea.appendChild(piece);
+    piece.classList.add('flipped');
+    if(typeof updateDiploHeights === 'function') updateDiploHeights();
+    if(typeof scheduleAutoSave === 'function') scheduleAutoSave();
+    advanceRoundState();
+    return true;
+  }
+  if(action.type === 'heal'){
+    changeTroopHp(action.troopId, 1, { stopPropagation() {} });
+    advanceRoundState();
+    return true;
+  }
+  if(action.type === 'deploy'){
+    const w = document.getElementById('tw-' + action.troopId);
+    const p = document.getElementById(action.target);
+    if(!w || !p) return false;
+    dropTroopOnProvince(w, p, true);
+    advanceRoundState();
+    return true;
+  }
+  if(action.type === 'move' || action.type === 'attack'){
+    const dst = document.getElementById(action.to);
+    if(!dst || !Array.isArray(action.troopIds) || action.troopIds.length === 0) return false;
+    for(const id of action.troopIds){
+      const w = document.getElementById('tw-' + id);
+      if(w) dropTroopOnProvince(w, dst, true);
+    }
+    if(action.type === 'move'){
+      advanceRoundState();
+    } else if(action.type === 'attack' && pendingBattle && modeConfig.cao === 'ai' && modeConfig.anti === 'ai' && typeof window.openBattleUI === 'function'){
+      window.openBattleUI(pendingBattle);
+    }
+    return true;
+  }
+  return false;
+}
+
+  // ── 0d. Multi-ply Alpha-Beta Lookahead AI (js/ai.js, v1.18)
+  if(window.__aiEngine && typeof window.__aiEngine.searchBestAction === 'function'){
+    const sim = window.__aiEngine.buildSimStateFromDOM();
+    if(sim){
+      const side = sideOfPlayerTurn();
+      const res = window.__aiEngine.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 7, timeBudgetMs: 1200 });
+      console.log('[ai-lookahead]', side, res.reasoning);
+      const statusEl = document.getElementById('ai-status-text');
+      if(statusEl) statusEl.textContent = (side === 'cao' ? '曹操 AI：' : '反曹 AI：') + res.reasoning;
+      if(res.bestAction && res.bestAction.type !== 'pass'){
+        if(aiExecuteLookaheadAction(res.bestAction)){
+          scheduleAICheck();
+          return;
+        }
+      }
+    }
   }
 
   // ── 1. 抗曹 needs roll
@@ -4956,7 +5476,7 @@ function highlightKangCaoTargets(d1, d2){
   // ── Step 1: collect every 立場棋 whose dice matches the roll, split by column ──
   const movableRolled = [];    // in 聯曹 or 中立 → can move down (拉攏)
   const fancaoRolled  = [];    // already in 反曹 → only 徵召 available
-  document.querySelectorAll('.chess-piece').forEach(piece => {
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(piece => {
     const icon = piece.querySelector('.dice-icon');
     if(!icon) return;
     const v = parseInt(icon.dataset.dice);
@@ -5449,6 +5969,10 @@ function endGame(){
 function closeGameOverBanner(){
   const banner = document.getElementById('game-over-banner');
   if(banner) banner.classList.remove('show');
+  const board = document.getElementById('game-board');
+  if(board) board.style.pointerEvents = '';
+  aiRunning = false;
+  updateAIStatusBar();
 }
 
 function autoFlipPieces(){document.querySelectorAll('#content-liancao .chess-piece, #content-zhongli .chess-piece').forEach(p=>p.classList.remove('flipped'))}
@@ -6614,6 +7138,11 @@ function repositionRetreatButton(){
 function hideRetreatButton(){
   document.querySelectorAll('.retreat-btn').forEach(b => b.remove());
 }
+function clearPendingBattle(){
+  pendingBattle = null;
+  hideRetreatButton();
+}
+window.clearPendingBattle = clearPendingBattle;
 
 function retreatInvaders(event){
   if (event) event.stopPropagation();
@@ -7097,7 +7626,7 @@ function captureGameState(){
       changed:(c.maxHp!==d.maxHp||c.combat!==d.combat||(!!c.cavalry)!==d.cavalry)
     };
   }
-  document.querySelectorAll('.chess-piece').forEach(p=>{
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(p=>{
     let faction='';
     ['liubei','liubiao','zhangxiu','zhangyang','yuanshu','lvbu'].forEach(f=>{
       if(p.classList.contains('piece-'+f)) faction=f;
@@ -7545,7 +8074,7 @@ function renderSettings(){
 
   /* Current area + flipped state for each 立場棋 */
   const factionAreas = {};
-  document.querySelectorAll('.chess-piece').forEach(p=>{
+  document.querySelectorAll('.chess-piece:not(.kc-chess-clone)').forEach(p=>{
     let faction='';
     ['liubei','liubiao','zhangxiu','zhangyang','yuanshu','lvbu'].forEach(f=>{
       if(p.classList.contains('piece-'+f)) faction=f;
@@ -9212,12 +9741,20 @@ function closeBattleUI(opts = {}) {
   document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = ''; });
   const ended = _battle;
   _battle = null;
-  if (ended && ended.needsAutoRetreat && !opts.skipAutoRetreat) {
-    if (typeof window.retreatInvaders === 'function') window.retreatInvaders();
+  try {
+    if (ended && ended.needsAutoRetreat && !opts.skipAutoRetreat) {
+      if (typeof window.retreatInvaders === 'function') window.retreatInvaders();
+    }
+  } catch (err) {
+    console.warn('[battle] retreatInvaders on close failed:', err);
+  } finally {
+    if (typeof window.clearPendingBattle === 'function') window.clearPendingBattle();
+    else if (typeof window.hideRetreatButton === 'function') window.hideRetreatButton();
+    if (typeof window.recalcVP === 'function') window.recalcVP();
+    if (typeof window.updateIndicator === 'function') window.updateIndicator();
+    if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+    if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
   }
-  if (typeof window.hideRetreatButton === 'function') window.hideRetreatButton();
-  if (typeof window.recalcVP === 'function') window.recalcVP();
-  if (typeof window.updateIndicator === 'function') window.updateIndicator();
 }
 
 function handleBattleRetreat() {
@@ -9745,8 +10282,71 @@ function attachBattleGlobals() {
   window.rerollBattleMiniDie = rerollBattleMiniDie;
   window.battleAdjustHp = battleAdjustHp;
   window.__isBattleOpen = () => !!(_battle && _battle.step !== 'done');
+  window.__getBattleActiveSide = () => {
+    if (!_battle || _battle.step === 'done') return null;
+    if (_battle.step === 'assign_damage') {
+      // The side taking damage chooses which tied max-HP unit takes it (or attacker picks if AI)
+      const defFac = _battle.activeRole === 'defender' ? _battle.attackerFaction : _battle.defenderFaction;
+      return _sideOwnerLabel(defFac) === '曹操方' ? 'cao' : 'anti';
+    }
+    const atkFac = _battle.activeRole === 'defender' ? _battle.defenderFaction : _battle.attackerFaction;
+    return _sideOwnerLabel(atkFac) === '曹操方' ? 'cao' : 'anti';
+  };
   window.__getBattleSyncState = getBattleSyncState;
   window.__applyBattleSyncState = applyBattleSyncState;
+  window.__battleTryAIReroll = function () {
+    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    if (_battle._aiRerolledKey === (_battle.activeStrikerId + '|' + _battle.acted.size)) return false;
+    const strikerId = _battle.activeStrikerId;
+    const { troopConfig, troopState } = window.__gameRef;
+    const cfg = troopConfig[strikerId];
+    if (!cfg) return false;
+    const combat = (troopState[strikerId] && troopState[strikerId].combat) || cfg.combat;
+    const strats = _getAvailableStrategists();
+    if (!strats || strats.length === 0) return false;
+
+    const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const isSideAI = (isCao) => mc[isCao ? 'cao' : 'anti'] === 'ai';
+    const strikerFaction = cfg.faction;
+    const isCaoStriker = _sideOwnerLabel(strikerFaction) === '曹操方';
+    const hitIdx = _battle.dice.findIndex((v) => v !== null && v <= combat);
+    const missIdx = _battle.dice.findIndex((v) => v !== null && v > combat);
+
+    let chosenStrat = null;
+    let chosenDieIdx = -1;
+    // Prefer enemy strategist ONLY if that enemy side is AI (never steal a human's strategist!)
+    if (hitIdx >= 0 && combat <= 3 && isSideAI(!isCaoStriker)) {
+      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
+      chosenDieIdx = hitIdx;
+    }
+    // Else own strategist ONLY if own side is AI
+    if (!chosenStrat && missIdx >= 0 && combat >= 4 && isSideAI(isCaoStriker)) {
+      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') === isCaoStriker);
+      chosenDieIdx = missIdx;
+    }
+    if (!chosenStrat || chosenDieIdx < 0) return false;
+
+    _battle._aiRerolledKey = strikerId + '|' + _battle.acted.size;
+    _battle.selectedDieIdx = chosenDieIdx;
+    useBattleStrategist(chosenStrat.idx);
+    return true;
+  };
+  window.__shouldPauseForHumanBattleReroll = function () {
+    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const strikerId = _battle.activeStrikerId;
+    const { troopConfig, troopState } = window.__gameRef;
+    const cfg = troopConfig[strikerId];
+    if (!cfg) return false;
+    const combat = (troopState[strikerId] && troopState[strikerId].combat) || cfg.combat;
+    const isCaoStriker = _sideOwnerLabel(cfg.faction) === '曹操方';
+    const oppSide = isCaoStriker ? 'anti' : 'cao';
+    if (mc[oppSide] !== 'human') return false;
+    const hasHit = _battle.dice.some((v) => v !== null && v <= combat);
+    if (!hasHit) return false;
+    const strats = _getAvailableStrategists();
+    return strats.some((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
+  };
 }
 
 
@@ -9841,7 +10441,7 @@ function _kcSyncToBottomDice(v1, v2) {
 }
 
 function _kcGetFactionColumn(faction) {
-  const piece = document.querySelector(`.chess-piece.piece-${faction}`);
+  const piece = document.querySelector(`.chess-piece.piece-${faction}:not(.kc-chess-clone)`);
   if (!piece) return 'eliminated';
   const content = piece.parentElement && piece.parentElement.closest('.diplo-content');
   if (!content) return 'eliminated';
@@ -10025,6 +10625,12 @@ function isKangCaoOpen() {
 }
 
 function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
+  // Never overlap 抗曹判定 modal on top of an active Battle modal
+  const bm = document.getElementById('battle-modal');
+  if (bm && bm.style.display !== 'none') {
+    if (typeof window.showToast === 'function') window.showToast('請先完成目前戰鬥，再進行抗曹判定');
+    return;
+  }
   const modal = document.getElementById('kangcao-modal');
   if (!modal) return;
   const [d1, d2] = _kcReadBottomDice();
@@ -10051,6 +10657,7 @@ function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
   modal.style.display = 'flex';
   _bindKangCaoDrag();
   renderKangCaoUI();
+  if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
   if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
 }
 
@@ -10059,6 +10666,7 @@ function closeKangCaoUI(skipSync = false) {
   if (modal) modal.style.display = 'none';
   _kcState = null;
   if (!skipSync && typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+  if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
 }
 
 function rollKangCaoPopup(isReroll = false) {
@@ -10125,7 +10733,7 @@ function selectKangCaoFaction(faction) {
   if (col === 'eliminated') return;
 
   if (col === 'liancao' || col === 'zhongli') {
-    const piece = document.querySelector(`.chess-piece.piece-${faction}`);
+    const piece = document.querySelector(`.chess-piece.piece-${faction}:not(.kc-chess-clone)`);
     if (!piece || !_kcCanMoveDown(faction)) return;
     if (typeof window.__forceResolveKangCaoPiece === 'function') {
       window.__forceResolveKangCaoPiece(piece);
@@ -10480,14 +11088,971 @@ function attachKangCaoGlobals() {
   window.__openKangCaoUI = openKangCaoUI;
   window.__closeKangCaoUI = closeKangCaoUI;
   window.__isKangCaoOpen = isKangCaoOpen;
+  window.__getKangCaoStep = () => (_kcState ? _kcState.step : null);
   window.__getKangCaoSyncState = getKangCaoSyncState;
   window.__applyKangCaoSyncState = applyKangCaoSyncState;
+}
+
+
+/* ===== js/chat.js ===== */
+/**
+ * js/chat.js — Sanguosha-style bottom-left expandable chat widget (v1.15)
+ * Expands upward from the lower-left corner.
+ * Supports full messages, quick emojis, and quick preset phrases.
+ * Syncs live over PeerJS connection mode via window.__netSendChat (when connected).
+ */
+
+const CHAT_QUICK_EMOJIS = ['😂', '😱', '🤔', '👍', '🔥', '😭'];
+const CHAT_QUICK_PHRASES = ['好棋！', '快點出牌', '承讓', '求饒'];
+
+let _chatOpen = false;
+let _chatUnread = 0;
+let _chatMessages = [];
+
+function _chatEscape(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function _chatMyIdentity() {
+  const net = window.__net;
+  if (net && net.conn) {
+    if (net.isHost) return { sender: '房主（曹操方）', side: 'cao' };
+    if (net.isGuest) return { sender: '訪客（反曹方）', side: 'anti' };
+  }
+  return { sender: '本機', side: 'local' };
+}
+
+function _chatRenderBadge() {
+  const badge = document.getElementById('sg-chat-badge');
+  if (!badge) return;
+  if (_chatUnread > 0 && !_chatOpen) {
+    badge.textContent = _chatUnread > 9 ? '9+' : String(_chatUnread);
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function _chatRenderMessages() {
+  const list = document.getElementById('sg-chat-messages');
+  if (!list) return;
+  if (_chatMessages.length === 0) {
+    list.innerHTML = `<div class="sg-chat-empty">暫無訊息，點擊表情或輸入文字開始聊天！</div>`;
+    return;
+  }
+  list.innerHTML = _chatMessages.map((m) => {
+    const cls = m.side === 'cao' ? 'is-cao' : (m.side === 'anti' ? 'is-anti' : 'is-local');
+    const isEmojiOnly = /^[\p{Extended_Pictographic}\s]{1,6}$/u.test(m.text);
+    return `
+      <div class="sg-chat-msg ${cls}">
+        <span class="sg-chat-sender">${_chatEscape(m.sender)}</span>
+        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text)}</span>
+      </div>
+    `;
+  }).join('');
+  list.scrollTop = list.scrollHeight;
+}
+
+function toggleChatDrawer() {
+  const drawer = document.getElementById('sg-chat-drawer');
+  if (!drawer) return;
+  _chatOpen = !_chatOpen;
+  drawer.style.display = _chatOpen ? 'flex' : 'none';
+  if (_chatOpen) {
+    _chatUnread = 0;
+    _chatRenderBadge();
+    _chatRenderMessages();
+    const input = document.getElementById('sg-chat-input');
+    if (input) setTimeout(() => input.focus(), 40);
+  }
+}
+
+function receiveChatMessage(msg) {
+  if (!msg || typeof msg.text !== 'string') return;
+  const text = msg.text.trim();
+  if (!text) return;
+  _chatMessages.push({
+    sender: msg.sender || '對方',
+    side: msg.side || 'local',
+    text: text.slice(0, 200),
+    ts: msg.ts || Date.now()
+  });
+  if (_chatMessages.length > 80) _chatMessages.shift();
+  if (!_chatOpen) {
+    _chatUnread++;
+    _chatRenderBadge();
+  }
+  _chatRenderMessages();
+}
+
+function sendChatText(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return;
+  const me = _chatMyIdentity();
+  const payload = {
+    sender: me.sender,
+    side: me.side,
+    text: text.slice(0, 200),
+    ts: Date.now()
+  };
+  receiveChatMessage(payload);
+  if (typeof window.__netSendChat === 'function') {
+    try { window.__netSendChat(payload); } catch (e) { console.warn('[chat] send failed:', e); }
+  }
+  const input = document.getElementById('sg-chat-input');
+  if (input && rawText === undefined) input.value = '';
+}
+
+function submitChatInput() {
+  const input = document.getElementById('sg-chat-input');
+  if (!input) return;
+  const val = input.value;
+  input.value = '';
+  sendChatText(val);
+}
+
+function attachChatGlobals() {
+  window.toggleChatDrawer = toggleChatDrawer;
+  window.sendChatText = sendChatText;
+  window.submitChatInput = submitChatInput;
+  window.__receiveChatMessage = receiveChatMessage;
+}
+
+
+/* ===== js/ai.js ===== */
+/**
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.30)
+ *
+ * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
+ *
+ * Design philosophy (high-level strategy game play):
+ *  1. Predict opponent's strongest threats (拉攏 key factions, snatch 2-VP cities, eliminate weak factions).
+ *  2. Evaluate battles via Monte Carlo simulation using EXACT Rules 10.2.3.1 & 10.2.3.2.
+ *  3. Iterative-deepening Alpha-Beta Minimax with beam pruning within a configurable time budget.
+ *  4. Score exact game thresholds: VP >= 6 (triggers 抗曹判定) and VP >= 7 (先手/後手 next round).
+ */
+
+
+const DIPLO_VALUE = {
+  liancao: 1,
+  zhongli: 0,
+  fancao: -1,
+  eliminated: 0
+};
+
+function _cloneTroopState(troopState) {
+  const out = {};
+  for (const id in troopState) {
+    const s = troopState[id];
+    out[id] = { location: s.location, hp: s.hp, maxHp: s.maxHp, combat: s.combat };
+  }
+  return out;
+}
+
+function _cloneSimState(st) {
+  return {
+    round: st.round,
+    caoTurn: st.caoTurn,
+    troopState: _cloneTroopState(st.troopState),
+    diplo: { ...st.diplo }, // faction -> { col: 'liancao'|'zhongli'|'fancao'|'eliminated', flipped: bool }
+    fallen: new Set(st.fallen),
+    strategists: { ...(st.strategists || {}) }, // faction -> unused count
+    emperorReady: !!st.emperorReady
+  };
+}
+
+function _factionSide(faction, diplo) {
+  if (faction === 'caocao') return 'cao';
+  const d = diplo[faction];
+  if (d && d.col === 'liancao') return 'cao';
+  return 'anti';
+}
+
+function _provinceController(provId, troopState, diplo) {
+  const factions = new Set();
+  for (const id in troopState) {
+    const s = troopState[id];
+    if (s.location === provId && s.hp > 0) {
+      factions.add(troopConfig[id].faction);
+    }
+  }
+  if (factions.size === 0) return null;
+  let hasCao = false, hasAnti = false;
+  for (const f of factions) {
+    if (_factionSide(f, diplo) === 'cao') hasCao = true;
+    else hasAnti = true;
+  }
+  if (hasCao && !hasAnti) return 'cao';
+  if (hasAnti && !hasCao) return 'anti';
+  return 'contested';
+}
+
+function computeCaoVP(simState) {
+  let vp = 0;
+  for (const [provId, val] of Object.entries(PROVINCE_RESOURCES)) {
+    if (val <= 0) continue;
+    const ctrl = _provinceController(provId, simState.troopState, simState.diplo);
+    if (ctrl === 'cao') vp += val;
+  }
+  return vp;
+}
+
+/**
+ * Fast exact Monte Carlo battle simulator following:
+ *  - Rule 10.2.3.1: Cavalry phase completely before Infantry phase; defender first, then alternating.
+ *  - Rule 10.2.3.2: Roll current HP dice; hits <= combat; damage mandatory to highest current HP unit.
+ */
+function simulateBattleEV(atkIds, defIds, cfgMap = troopConfig, stateMap = {}, trials = 160, stratOpts = {}) {
+  const safeTrials = Math.max(20, Math.min(800, trials));
+  const initAtkStrats = Math.max(0, stratOpts.atkStrats || 0);
+  const initDefStrats = Math.max(0, stratOpts.defStrats || 0);
+  const atkStartHp = atkIds.reduce((sum, id) => sum + (stateMap[id]?.hp || 0), 0);
+  const defStartHp = defIds.reduce((sum, id) => sum + (stateMap[id]?.hp || 0), 0);
+  if (atkStartHp <= 0) {
+    return {
+      atkWinRate: 0, defWinRate: 1, drawRate: 0,
+      expectedAtkHpLost: 0, expectedDefHpLost: 0,
+      expectedAtkWiped: 0, expectedDefWiped: 0,
+      probDefDmg2Plus: 0, probDefCrippledNotKilled: 0,
+      evScore: -100
+    };
+  }
+  if (defStartHp <= 0) {
+    return {
+      atkWinRate: 1, defWinRate: 0, drawRate: 0,
+      expectedAtkHpLost: 0, expectedDefHpLost: 0,
+      expectedAtkWiped: 0, expectedDefWiped: 0,
+      probDefDmg2Plus: 0, probDefCrippledNotKilled: 0,
+      evScore: 100
+    };
+  }
+
+  let atkWins = 0, defWins = 0, draws = 0;
+  let defDmg2PlusCount = 0, defCrippledNotKilledCount = 0;
+  let totAtkLost = 0, totDefLost = 0, totAtkWiped = 0, totDefWiped = 0;
+
+  for (let t = 0; t < safeTrials; t++) {
+    const hp = {};
+    for (const id of atkIds) hp[id] = stateMap[id]?.hp || 0;
+    for (const id of defIds) hp[id] = stateMap[id]?.hp || 0;
+    const acted = new Set();
+    let atkStrats = initAtkStrats;
+    let defStrats = initDefStrats;
+
+    const applyDamage = (targets, dmg) => {
+      for (let d = 0; d < dmg; d++) {
+        const living = targets.filter((id) => hp[id] > 0);
+        if (living.length === 0) break;
+        let maxHp = -1;
+        for (const id of living) if (hp[id] > maxHp) maxHp = hp[id];
+        const top = living.filter((id) => hp[id] === maxHp);
+        // Prefer already-acted or lower-combat units among tied max HP
+        top.sort((a, b) => {
+          const actDiff = (acted.has(b) ? 1 : 0) - (acted.has(a) ? 1 : 0);
+          if (actDiff !== 0) return actDiff;
+          return (stateMap[a]?.combat || cfgMap[a].combat) - (stateMap[b]?.combat || cfgMap[b].combat);
+        });
+        hp[top[0]]--;
+      }
+    };
+
+    const strike = (strikerId, enemyIds, strikerIsAtk) => {
+      acted.add(strikerId);
+      const dice = hp[strikerId];
+      const combat = stateMap[strikerId]?.combat || cfgMap[strikerId].combat;
+      const rolls = [];
+      for (let i = 0; i < dice; i++) rolls.push(Math.floor(Math.random() * 6) + 1);
+
+      // Rule 11 strategist rerolls:
+      // - Defender spends strategist to reroll opponent hits (punishes low-combat 2-combat troops hard!)
+      // - Attacker spends strategist to reroll own misses (amplifies high-combat 4-5 combat troops!)
+      let oppStrats = strikerIsAtk ? defStrats : atkStrats;
+      let ownStrats = strikerIsAtk ? atkStrats : defStrats;
+      for (let i = 0; i < rolls.length; i++) {
+        if (rolls[i] <= combat && oppStrats > 0 && combat <= 3) {
+          rolls[i] = Math.floor(Math.random() * 6) + 1;
+          oppStrats--;
+        } else if (rolls[i] > combat && ownStrats > 0 && combat >= 4) {
+          rolls[i] = Math.floor(Math.random() * 6) + 1;
+          ownStrats--;
+        }
+      }
+      if (strikerIsAtk) { atkStrats = ownStrats; defStrats = oppStrats; }
+      else { defStrats = ownStrats; atkStrats = oppStrats; }
+
+      const hits = rolls.filter((r) => r <= combat).length;
+      if (hits > 0) applyDamage(enemyIds, hits);
+    };
+
+    for (const phase of ['cavalry', 'infantry']) {
+      let lastRole = null;
+      while (true) {
+        const defAvail = defIds.filter((id) => hp[id] > 0 && !acted.has(id) && (!!cfgMap[id].cavalry === (phase === 'cavalry')));
+        const atkAvail = atkIds.filter((id) => hp[id] > 0 && !acted.has(id) && (!!cfgMap[id].cavalry === (phase === 'cavalry')));
+        if (defAvail.length === 0 && atkAvail.length === 0) break;
+
+        let role = lastRole === 'defender' ? 'attacker' : 'defender';
+        let pool = role === 'defender' ? defAvail : atkAvail;
+        if (pool.length === 0) {
+          role = role === 'defender' ? 'attacker' : 'defender';
+          pool = role === 'defender' ? defAvail : atkAvail;
+        }
+        // Strongest striker attacks first so enemy takes damage before replying
+        pool.sort((a, b) => (hp[b] * (stateMap[b]?.combat || cfgMap[b].combat)) - (hp[a] * (stateMap[a]?.combat || cfgMap[a].combat)));
+        strike(pool[0], role === 'defender' ? atkIds : defIds, role === 'attacker');
+        lastRole = role;
+      }
+    }
+
+    const atkEnd = atkIds.reduce((s, id) => s + hp[id], 0);
+    const defEnd = defIds.reduce((s, id) => s + hp[id], 0);
+    const atkLost = atkStartHp - atkEnd;
+    const defLost = defStartHp - defEnd;
+    totAtkLost += atkLost;
+    totDefLost += defLost;
+    totAtkWiped += atkIds.filter((id) => hp[id] === 0).length;
+    totDefWiped += defIds.filter((id) => hp[id] === 0).length;
+
+    if (defLost >= 2) defDmg2PlusCount++;
+    if (defEnd > 0 && defLost >= 2) defCrippledNotKilledCount++;
+
+    if (defEnd === 0 && atkEnd > 0) atkWins++;
+    else if (atkEnd === 0 && defEnd > 0) defWins++;
+    else draws++;
+  }
+
+  const atkWinRate = atkWins / safeTrials;
+  const defWinRate = defWins / safeTrials;
+  const drawRate = draws / safeTrials;
+  const expectedAtkHpLost = totAtkLost / safeTrials;
+  const expectedDefHpLost = totDefLost / safeTrials;
+  const expectedAtkWiped = totAtkWiped / safeTrials;
+  const expectedDefWiped = totDefWiped / safeTrials;
+  const probDefDmg2Plus = defDmg2PlusCount / safeTrials;
+  const probDefCrippledNotKilled = defCrippledNotKilledCount / safeTrials;
+
+  // Goal-aware EV: values attrition / tempo disruption (e.g. >= 2 dmg forcing heal!)
+  // and safe crippling raids, NOT just binary wipeout wins.
+  const evScore =
+    (atkWinRate * 22) -
+    (defWinRate * 28) +
+    (expectedDefHpLost * 9) -
+    (expectedAtkHpLost * 8.5) +
+    (probDefDmg2Plus * 14) +
+    (probDefCrippledNotKilled * 6) +
+    (expectedDefWiped * 8) -
+    (expectedAtkWiped * 11);
+
+  return {
+    atkWinRate,
+    defWinRate,
+    drawRate,
+    expectedAtkHpLost,
+    expectedDefHpLost,
+    expectedAtkWiped,
+    expectedDefWiped,
+    probDefDmg2Plus,
+    probDefCrippledNotKilled,
+    evScore
+  };
+}
+
+/**
+ * Strategic board evaluation from Cao Cao's perspective (+ = better for Cao, - = better for Anti-Cao).
+ */
+function evaluateBoardState(simState) {
+  const curRound = simState.round || 1;
+  const roundWeight = 1 + Math.max(0, curRound - 1) * 0.25;
+  const vp = computeCaoVP(simState);
+  let score = 0;
+
+  // 1. VP / Resource control (heavily weighted toward round 6)
+  score += vp * 18 * roundWeight;
+  // Critical rule thresholds: >= 6 triggers 抗曹判定, >= 7 grants 先手 next round!
+  if (vp >= 7) score += 26;
+  else if (vp >= 6) score -= 12; // Triggers 抗曹判定 risk without gaining 先手!
+
+  // 2. Troop power & faction survival (already reflects diplomacy side via _factionSide!)
+  const facPower = {};
+  const facHp = {};
+  const facOnMap = {};
+  const provPower = {}; // provId -> { cao: number, anti: number }
+  for (const id in simState.troopState) {
+    const s = simState.troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || s.hp <= 0) continue;
+    const f = cfg.faction;
+    const side = _factionSide(f, simState.diplo);
+    const sign = side === 'cao' ? 1 : -1;
+    const combat = s.combat || cfg.combat;
+    const power = s.hp * combat;
+
+    if (s.location && s.location.startsWith('region-')) {
+      score += sign * (power * 1.4 + s.hp * 2.5);
+      // Wound / attrition penalty encourages healing damaged troops (especially high-combat stars & 1-HP units)
+      const missingHp = Math.max(0, (s.maxHp || cfg.maxHp || s.hp) - s.hp);
+      if (missingHp > 0) {
+        const starFactor = combat >= 4 ? 2.2 : (combat >= 3 ? 1.5 : 1.0);
+        const criticalBonus = s.hp <= 1 ? 6 : (s.hp === 2 ? 3 : 0);
+        score -= sign * (missingHp * 3.8 * starFactor + criticalBonus);
+      }
+      facPower[f] = (facPower[f] || 0) + power;
+      facHp[f] = (facHp[f] || 0) + s.hp;
+      facOnMap[f] = (facOnMap[f] || 0) + 1;
+      if (!provPower[s.location]) provPower[s.location] = { cao: 0, anti: 0 };
+      provPower[s.location][side] += power;
+    } else if (s.location === 'available') {
+      // Reserve troops have latent value
+      score += sign * (power * 0.45);
+    }
+  }
+
+  // 3. Diplomacy positional value (NO double-counting army power!) + Anti-Cao 4-slot blocking
+  let hasLiancaoAlly = false;
+  let fancaoSlots = 0;
+  for (const [fac, info] of Object.entries(simState.diplo)) {
+    if (!info || info.col === 'eliminated') continue;
+    const lvl = DIPLO_VALUE[info.col] || 0;
+    // Pure positional & stability bonus (army power is already flipped in section 2)
+    score += lvl * 8;
+    if (info.col === 'liancao') hasLiancaoAlly = true;
+    if (info.col === 'fancao') {
+      fancaoSlots++;
+      const pwr = facPower[fac] || 0;
+      const hp = facHp[fac] || 0;
+      // Anti-Cao slot blocking: weak or crippled faction occupying 1 of 4 slots blocks stronger warlords!
+      if (hp > 0 && (hp <= 2 || pwr <= 10)) {
+        score += 9;
+      } else if (pwr >= 18) {
+        score -= 6;
+      }
+    }
+  }
+  // If all 4 Anti-Cao slots are full, harder for Anti-Cao to recruit/rally new threats
+  if (fancaoSlots >= 4) score += 4;
+
+  // 4. Rule 5.1 Elimination penalty vs. Crippled-but-alive pinning
+  const elimPenaltyWeight = curRound < 6 ? 12 : 4;
+  for (const [fac, info] of Object.entries(simState.diplo)) {
+    const isElim = (simState.fallen && simState.fallen.has(fac)) || (info && info.col === 'eliminated');
+    if (isElim) {
+      // Eliminating a non-Cao faction triggers a free 抗曹判定!
+      score -= elimPenaltyWeight;
+      continue;
+    }
+    if ((facOnMap[fac] || 0) > 0 && (facHp[fac] || 0) <= 2) {
+      const isCao = _factionSide(fac, simState.diplo) === 'cao';
+      // Cao wants to protect weak allies, and appreciates pinning crippled enemies alive instead of eliminating them
+      score += isCao ? -6 : 5;
+    }
+  }
+
+  // 5. Key 2-VP province defense / exposed rear check (e.g. 陳留 / 淮南)
+  for (const [provId, resVal] of Object.entries(PROVINCE_RESOURCES)) {
+    if (resVal < 2) continue;
+    const ctrl = _provinceController(provId, simState.troopState, simState.diplo);
+    if (!ctrl || ctrl === 'contested') continue;
+    const defPwr = (provPower[provId] && provPower[provId][ctrl]) || 0;
+    const enemySide = ctrl === 'cao' ? 'anti' : 'cao';
+    let maxAdjEnemy = 0;
+    for (const adj of (PROVINCE_ADJ[provId] || [])) {
+      const ep = (provPower[adj] && provPower[adj][enemySide]) || 0;
+      if (ep > maxAdjEnemy) maxAdjEnemy = ep;
+    }
+    if (maxAdjEnemy >= 8 && defPwr < maxAdjEnemy * 0.6) {
+      const sign = ctrl === 'cao' ? -1 : 1;
+      const gapPenalty = Math.min(18, (maxAdjEnemy - defPwr) * 0.65);
+      score += sign * gapPenalty;
+    }
+  }
+
+  // 6. Emperor readiness (挾天子以令諸侯) & unused strategist reroll tempo
+  if (simState.emperorReady) {
+    score += hasLiancaoAlly ? 7 : 3;
+  }
+  for (const [fac, cnt] of Object.entries(simState.strategists || {})) {
+    if (cnt <= 0) continue;
+    const sign = _factionSide(fac, simState.diplo) === 'cao' ? 1 : -1;
+    score += sign * cnt * 5.5;
+  }
+
+  return score;
+}
+
+function _strictAlignment(faction, diplo) {
+  if (faction === 'caocao') return 'cao';
+  const d = diplo[faction];
+  if (d && d.col === 'liancao') return 'cao';
+  if (d && d.col === 'fancao') return 'fancao';
+  return 'zhongli';
+}
+
+function _canPassThroughProvince(provId, moverFaction, troopState, diplo) {
+  const moverAlign = _strictAlignment(moverFaction, diplo);
+  let hasTroop = false;
+  for (const id in troopState) {
+    const s = troopState[id];
+    if (!s || s.location !== provId || s.hp <= 0) continue;
+    hasTroop = true;
+    const occFac = troopConfig[id].faction;
+    const occAlign = _strictAlignment(occFac, diplo);
+    // Only empty or strictly same-alignment (cao<->cao/liancao, fancao<->fancao) provinces can be passed through!
+    // NEUTRAL (zhongli) provinces block 2-step pass-through.
+    if (moverAlign === 'zhongli') {
+      if (occFac !== moverFaction) return false;
+    } else if (occAlign !== moverAlign) {
+      return false;
+    }
+  }
+  return true; // empty or all occupants strictly match mover alignment
+}
+
+function _getReachableProvinces(fromId, faction, troopState, diplo) {
+  const reached = new Set();
+  const adj1 = PROVINCE_ADJ[fromId] || [];
+  for (const p1 of adj1) {
+    reached.add(p1);
+    // 2-step move only allowed through empty or strictly same-alignment (NOT neutral/zhongli!) province
+    if (_canPassThroughProvince(p1, faction, troopState, diplo)) {
+      for (const p2 of (PROVINCE_ADJ[p1] || [])) {
+        if (p2 !== fromId) reached.add(p2);
+      }
+    }
+  }
+  return Array.from(reached);
+}
+
+/**
+ * Generates meaningful candidate actions for `side` ('cao' | 'anti').
+ */
+function generateLegalActions(simState, side) {
+  const actions = [];
+  const { troopState, diplo } = simState;
+
+  // 1. 拉攏 (Diplomacy) — move a face-up faction one step toward your side
+  for (const [fac, info] of Object.entries(diplo)) {
+    if (!info || info.flipped || info.col === 'eliminated') continue;
+    if (side === 'cao' && info.col === 'zhongli') {
+      actions.push({ type: 'diplo', faction: fac, to: 'liancao', label: `拉攏 ${fac} 至聯曹` });
+    } else if (side === 'anti') {
+      if (info.col === 'liancao') {
+        actions.push({ type: 'diplo', faction: fac, to: 'zhongli', label: `拉攏 ${fac} 至中立` });
+      } else if (info.col === 'zhongli') {
+        actions.push({ type: 'diplo', faction: fac, to: 'fancao', label: `拉攏 ${fac} 至反曹` });
+      }
+    }
+  }
+
+  // 2. 徵召 (Recruit) — heal wounded on-map troop or deploy available troop to friendly province
+  for (const id in troopState) {
+    const s = troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg) continue;
+    if (_factionSide(cfg.faction, diplo) !== side) continue;
+    if (s.location && s.location.startsWith('region-') && s.hp > 0 && s.hp < s.maxHp) {
+      actions.push({ type: 'heal', troopId: id, faction: cfg.faction, label: `徵召恢復 ${cfg.name.join('')}` });
+    } else if (s.location === 'available') {
+      const friendlyProvs = new Set();
+      for (const oid in troopState) {
+        if (troopConfig[oid].faction === cfg.faction && troopState[oid].location?.startsWith('region-') && troopState[oid].hp > 0) {
+          friendlyProvs.add(troopState[oid].location);
+        }
+      }
+      for (const pid of friendlyProvs) {
+        actions.push({ type: 'deploy', troopId: id, faction: cfg.faction, target: pid, label: `部署 ${cfg.name.join('')} 至 ${pid}` });
+      }
+    }
+  }
+
+  // 3. 出征 / 移動 (Attack or advance to adjacent/2-step provinces)
+  const stacksByProvFac = {};
+  for (const id in troopState) {
+    const s = troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || s.hp <= 0 || !s.location || !s.location.startsWith('region-')) continue;
+    if (_factionSide(cfg.faction, diplo) !== side) continue;
+    const key = `${s.location}|${cfg.faction}`;
+    if (!stacksByProvFac[key]) stacksByProvFac[key] = { prov: s.location, faction: cfg.faction, ids: [] };
+    stacksByProvFac[key].ids.push(id);
+  }
+
+  const MAX_MOVE_TROOPS = 2;
+  const pickMoveGroups = (ids) => {
+    const sorted = [...ids].sort((a, b) => {
+      const pa = (troopState[a]?.hp || 0) * (troopState[a]?.combat || troopConfig[a].combat);
+      const pb = (troopState[b]?.hp || 0) * (troopState[b]?.combat || troopConfig[b].combat);
+      return pb - pa;
+    });
+    if (sorted.length <= MAX_MOVE_TROOPS) return [sorted];
+    // Rule: Max 2 troops may move/attack together per action.
+    // Generate the strongest pairs (e.g. for 3 troops: [0,1] and [0,2] and [1,2]).
+    const groups = [];
+    for (let i = 0; i < sorted.length && groups.length < 3; i++) {
+      for (let j = i + 1; j < sorted.length && groups.length < 3; j++) {
+        groups.push([sorted[i], sorted[j]]);
+      }
+    }
+    return groups;
+  };
+
+  for (const stack of Object.values(stacksByProvFac)) {
+    // 聯曹 troops need Emperor ready for 出征 (attack)
+    const isAllied = stack.faction !== 'caocao' && diplo[stack.faction]?.col === 'liancao';
+    const targets = _getReachableProvinces(stack.prov, stack.faction, troopState, diplo);
+    const moveGroups = pickMoveGroups(stack.ids);
+    for (const dst of targets) {
+      const dstCtrl = _provinceController(dst, troopState, diplo);
+      const isEnemy = dstCtrl !== null && dstCtrl !== side;
+      if (isEnemy && isAllied && !simState.emperorReady) continue;
+
+      for (const groupIds of moveGroups) {
+        if (isEnemy) {
+          const defIds = Object.keys(troopState).filter((id) =>
+            troopState[id].location === dst && troopState[id].hp > 0 && _factionSide(troopConfig[id].faction, diplo) !== side
+          );
+          const defFactions = new Set(defIds.map((id) => troopConfig[id].faction));
+          const atkStrats = simState.strategists?.[stack.faction] || 0;
+          let defStrats = 0;
+          for (const df of defFactions) defStrats += (simState.strategists?.[df] || 0);
+          const ev = simulateBattleEV(groupIds, defIds, troopConfig, troopState, 100, { atkStrats, defStrats });
+          // Keep meaningful attrition raids (e.g. >= 25% chance to deal >= 2 dmg forcing heal!)
+          // Only prune hopeless attacks that neither win nor disrupt tempo.
+          if (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16) continue;
+          actions.push({
+            type: 'attack',
+            faction: stack.faction,
+            from: stack.prov,
+            to: dst,
+            troopIds: [...groupIds],
+            defIds,
+            ev,
+            label: `出征 ${stack.prov} → ${dst}（勝率 ${Math.round(ev.atkWinRate * 100)}%／重創率 ${Math.round(ev.probDefDmg2Plus * 100)}%）`
+          });
+        } else if (PROVINCE_RESOURCES[dst] > 0 && dstCtrl !== side) {
+          // Capture unguarded VP province!
+          actions.push({
+            type: 'move',
+            faction: stack.faction,
+            from: stack.prov,
+            to: dst,
+            troopIds: [...groupIds],
+            label: `佔領 ${stack.prov} → ${dst}（+${PROVINCE_RESOURCES[dst]}資源）`
+          });
+        }
+      }
+    }
+  }
+
+  if (actions.length === 0) actions.push({ type: 'pass', label: '跳過行動' });
+  return actions;
+}
+
+/**
+ * Applies a simulated action to produce a new immutable simState for lookahead search.
+ */
+function applySimAction(simState, action) {
+  const next = _cloneSimState(simState);
+  if (action.type === 'diplo') {
+    if (next.diplo[action.faction]) {
+      next.diplo[action.faction] = { col: action.to, flipped: true };
+    }
+  } else if (action.type === 'heal') {
+    const s = next.troopState[action.troopId];
+    if (s) s.hp = Math.min(s.maxHp, s.hp + 1);
+  } else if (action.type === 'deploy') {
+    const s = next.troopState[action.troopId];
+    if (s) s.location = action.target;
+  } else if (action.type === 'move') {
+    for (const id of action.troopIds) {
+      if (next.troopState[id]) next.troopState[id].location = action.to;
+    }
+  } else if (action.type === 'attack') {
+    // Expected-outcome transition for fast multi-ply lookahead
+    const ev = action.ev || simulateBattleEV(action.troopIds, action.defIds, troopConfig, next.troopState, 60);
+    if (ev.atkWinRate >= ev.defWinRate) {
+      for (const id of action.defIds) {
+        next.troopState[id].hp = 0;
+        next.troopState[id].location = 'recovering';
+      }
+      for (const id of action.troopIds) {
+        next.troopState[id].location = action.to;
+      }
+      // Spread expected attacker loss proportionally
+      let remLoss = Math.round(ev.expectedAtkHpLost);
+      for (const id of action.troopIds) {
+        if (remLoss <= 0) break;
+        const drop = Math.min(remLoss, Math.max(0, next.troopState[id].hp - 1));
+        next.troopState[id].hp -= drop;
+        remLoss -= drop;
+      }
+    } else {
+      // Defender holds; attackers absorb expected HP loss
+      let remLoss = Math.round(ev.expectedAtkHpLost);
+      for (const id of action.troopIds) {
+        if (remLoss <= 0) break;
+        const drop = Math.min(remLoss, next.troopState[id].hp);
+        next.troopState[id].hp -= drop;
+        remLoss -= drop;
+        if (next.troopState[id].hp <= 0) next.troopState[id].location = 'recovering';
+      }
+    }
+  }
+  next.caoTurn = !next.caoTurn;
+  return next;
+}
+
+/**
+ * Iterative-deepening Alpha-Beta Minimax with beam pruning.
+ * Always evaluates opponent's best counter-move at each ply!
+ */
+/**
+ * Medium-effort tactical & strategic planner:
+ *  - This Round: simulates 3 alternating turn pairs (My 3 actions vs Enemy's likely 3 counters).
+ *  - Next Round: briefly projects turn order (先手/後手) and priority opening move.
+ */
+function buildStrategicPlan(simState, side = 'cao', opts = {}) {
+  const beamWidth = Math.max(3, Math.min(8, opts.beamWidth || 5));
+  const curRound = simState.round || 1;
+  const oppSide = side === 'cao' ? 'anti' : 'cao';
+  const vpNow = computeCaoVP(simState);
+  const stratTotal = Object.entries(simState.strategists || {})
+    .filter(([f]) => _factionSide(f, simState.diplo) === side)
+    .reduce((s, [, c]) => s + Math.max(0, c), 0);
+
+  const pickBestCounter = (state, actorSide) => {
+    const acts = generateLegalActions(state, actorSide);
+    let chosen = acts[0] || { type: 'pass', label: '跳過行動' };
+    let bestVal = actorSide === 'cao' ? -Infinity : Infinity;
+    for (const a of acts.slice(0, beamWidth + 3)) {
+      const nxt = applySimAction(state, a);
+      const val = evaluateBoardState(nxt);
+      if ((actorSide === 'cao' && val > bestVal) || (actorSide !== 'cao' && val < bestVal)) {
+        bestVal = val;
+        chosen = a;
+      }
+    }
+    return { action: chosen, score: bestVal };
+  };
+
+  const pickBestWithReply = (state, actorSide, replySide) => {
+    const acts = generateLegalActions(state, actorSide);
+    if (acts.length === 0) return { action: { type: 'pass', label: '跳過行動' }, enemyCounter: { type: 'pass', label: '跳過行動' }, score: evaluateBoardState(state) };
+    // Fast pre-order top candidates
+    const scored = acts.map((a) => {
+      const nxt = applySimAction(state, a);
+      return { action: a, nxt, quickVal: evaluateBoardState(nxt) };
+    });
+    scored.sort((a, b) => (actorSide === 'cao' ? b.quickVal - a.quickVal : a.quickVal - b.quickVal));
+    const top = scored.slice(0, beamWidth);
+
+    let bestChoice = top[0].action;
+    let bestCounter = { type: 'pass', label: '跳過行動' };
+    let bestScore = actorSide === 'cao' ? -Infinity : Infinity;
+    for (const cand of top) {
+      const reply = pickBestCounter(cand.nxt, replySide);
+      if ((actorSide === 'cao' && reply.score > bestScore) || (actorSide !== 'cao' && reply.score < bestScore)) {
+        bestScore = reply.score;
+        bestChoice = cand.action;
+        bestCounter = reply.action;
+      }
+    }
+    return { action: bestChoice, enemyCounter: bestCounter, score: bestScore };
+  };
+
+  // 1. This Round: 3 alternating turns (My Turn -> Enemy Counter)
+  let sim = _cloneSimState(simState);
+  const thisRound = [];
+  const primaryLine = [];
+  for (let t = 1; t <= 3; t++) {
+    const step = pickBestWithReply(sim, side, oppSide);
+    const rounded = Number(step.score.toFixed(1));
+    thisRound.push({
+      turn: t,
+      myAction: step.action.label,
+      enemyCounter: step.enemyCounter.label,
+      projectedScore: rounded
+    });
+    primaryLine.push({ round: curRound, turn: t, action: step.action.label, enemyCounter: step.enemyCounter.label, evalScore: rounded });
+    sim = applySimAction(sim, step.action);
+    sim = applySimAction(sim, step.enemyCounter);
+  }
+
+  // 2. Brief Next Round lookahead (round + 1)
+  const nextRoundNum = Math.min(6, curRound + 1);
+  sim.round = nextRoundNum;
+  const projectedVP = computeCaoVP(sim);
+  const nextFirstSide = projectedVP >= 7 ? 'cao' : 'anti';
+  const nextOpening = pickBestCounter(sim, side);
+  const nextFocus = side === 'cao'
+    ? (projectedVP >= 7
+        ? `預計 VP=${projectedVP} 搶得下回合先手，優先「${nextOpening.action.label}」穩固領先`
+        : `預計 VP=${projectedVP} 可能失先手，下回合須防反曹偷襲並優先「${nextOpening.action.label}」`)
+    : (projectedVP < 7
+        ? `預計曹方 VP=${projectedVP} 我方先手，下回合可搶「${nextOpening.action.label}」擴大壓力`
+        : `預計曹方 VP=${projectedVP} 先手，下回合保留主力與謀士應對並爭取「${nextOpening.action.label}」`);
+  const nextRound = {
+    round: nextRoundNum,
+    projectedCaoVP: projectedVP,
+    firstSide: nextFirstSide,
+    suggestedOpening: nextOpening.action.label,
+    focus: nextFocus
+  };
+
+  // Back-compatible rounds array (3 steps in current round)
+  const rounds = thisRound.map((t) => ({
+    round: curRound,
+    turn: t.turn,
+    focus: `第 ${t.turn} 動：我方「${t.myAction}」；敵方可能應對「${t.enemyCounter}」`,
+    suggestedAction: t.myAction,
+    projectedScore: t.projectedScore
+  }));
+
+  const stratNote = stratTotal > 0 ? `目前可用謀士 ${stratTotal} 位` : '目前無可用謀士';
+  const summary = `本回合（R${curRound}，${side === 'cao' ? '曹操方' : '反曹方'}，${stratNote}，當前 VP=${vpNow}）三動推演：` +
+    thisRound.map((t) => `T${t.turn} ${t.myAction}（防敵：${t.enemyCounter}）`).join(' → ') +
+    ` ｜ 下回合（R${nextRoundNum}）簡評：${nextFocus}`;
+
+  return { side, round: curRound, thisRound, nextRound, rounds, primaryLine, summary };
+}
+
+function searchBestAction(simState, side = 'cao', opts = {}) {
+  const maxDepth = opts.maxDepth || 3;
+  const beamWidth = opts.beamWidth || 8;
+  const timeBudgetMs = opts.timeBudgetMs || 1800;
+  const deadline = Date.now() + timeBudgetMs;
+  const maximizing = side === 'cao';
+  let nodes = 0;
+
+  const orderActions = (state, actSide) => {
+    const acts = generateLegalActions(state, actSide);
+    const scored = acts.map((a) => {
+      const nxt = applySimAction(state, a);
+      const val = evaluateBoardState(nxt);
+      return { action: a, quickVal: val };
+    });
+    scored.sort((a, b) => (actSide === 'cao' ? b.quickVal - a.quickVal : a.quickVal - b.quickVal));
+    return scored.slice(0, beamWidth).map((x) => x.action);
+  };
+
+  function alphabeta(state, depth, alpha, beta, curSide) {
+    nodes++;
+    if (depth === 0 || Date.now() > deadline) {
+      return evaluateBoardState(state);
+    }
+    const acts = orderActions(state, curSide);
+    if (acts.length === 0) return evaluateBoardState(state);
+
+    const nextSide = curSide === 'cao' ? 'anti' : 'cao';
+    if (curSide === 'cao') {
+      let best = -Infinity;
+      for (const a of acts) {
+        const val = alphabeta(applySimAction(state, a), depth - 1, alpha, beta, nextSide);
+        if (val > best) best = val;
+        if (val > alpha) alpha = val;
+        if (beta <= alpha || Date.now() > deadline) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (const a of acts) {
+        const val = alphabeta(applySimAction(state, a), depth - 1, alpha, beta, nextSide);
+        if (val < best) best = val;
+        if (val < beta) beta = val;
+        if (beta <= alpha || Date.now() > deadline) break;
+      }
+      return best;
+    }
+  }
+
+  let bestAction = { type: 'pass', label: '跳過行動' };
+  let bestScore = maximizing ? -Infinity : Infinity;
+  let depthReached = 0;
+  let topCandidates = [];
+
+  const rootActions = orderActions(simState, side);
+  if (rootActions.length === 0) {
+    return { bestAction, score: evaluateBoardState(simState), depthReached: 0, nodes: 1, reasoning: '無可行行動', topCandidates: [] };
+  }
+
+  for (let d = 1; d <= maxDepth; d++) {
+    if (Date.now() > deadline && d > 1) break;
+    const nextSide = side === 'cao' ? 'anti' : 'cao';
+    const evaluated = [];
+    for (const a of rootActions) {
+      const val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
+      evaluated.push({ action: a, score: val });
+      if (Date.now() > deadline && d > 1) break;
+    }
+    evaluated.sort((a, b) => (maximizing ? b.score - a.score : a.score - b.score));
+    if (evaluated.length > 0) {
+      bestAction = evaluated[0].action;
+      bestScore = evaluated[0].score;
+      topCandidates = evaluated.slice(0, 3);
+      depthReached = d;
+    }
+  }
+
+  const plan3Rounds = buildStrategicPlan(simState, side);
+  const reasoning = `推演 ${depthReached} 步（${nodes} 節點）→ 推薦「${bestAction.label}」（評分 ${bestScore.toFixed(1)}）`;
+  return { bestAction, score: bestScore, depthReached, nodes, reasoning, topCandidates, plan3Rounds };
+}
+
+/**
+ * Browser helper: snapshot current live DOM state into a pure simState for lookahead AI.
+ */
+function buildSimStateFromDOM() {
+  const ref = window.__gameRef;
+  if (!ref) return null;
+  const diplo = {};
+  ['liubei', 'liubiao', 'zhangxiu', 'zhangyang', 'yuanshu', 'lvbu'].forEach((f) => {
+    const el = document.querySelector(`.chess-piece.piece-${f}:not(.kc-chess-clone)`);
+    if (!el) { diplo[f] = { col: 'eliminated', flipped: false }; return; }
+    const content = el.parentElement?.closest('.diplo-content');
+    const col = content?.id === 'content-liancao' ? 'liancao'
+              : content?.id === 'content-zhongli' ? 'zhongli'
+              : content?.id === 'content-fancao' ? 'fancao' : 'eliminated';
+    diplo[f] = { col, flipped: el.classList.contains('flipped') };
+  });
+  const strategists = {};
+  document.querySelectorAll('.strategist-row .strategist-piece').forEach((el) => {
+    if (el.id === 'emperor-piece' || el.classList.contains('flipped')) return;
+    const f = el.dataset?.faction;
+    if (f) strategists[f] = (strategists[f] || 0) + 1;
+  });
+  const emp = document.getElementById('emperor-piece');
+  return {
+    round: ref.currentRound || 1,
+    caoTurn: !!ref.isCaoCaoTurn,
+    troopState: _cloneTroopState(ref.troopState || {}),
+    diplo,
+    fallen: new Set(ref.fallenFactions || []),
+    strategists,
+    emperorReady: !!(emp && !emp.classList.contains('flipped'))
+  };
+}
+
+function attachAIGlobals() {
+  window.__aiEngine = {
+    computeCaoVP,
+    simulateBattleEV,
+    evaluateBoardState,
+    generateLegalActions,
+    searchBestAction,
+    buildStrategicPlan,
+    buildSimStateFromDOM
+  };
 }
 
 
 /* ===== pre-net globals ===== */
 if (typeof attachBattleGlobals === "function") attachBattleGlobals();
 if (typeof attachKangCaoGlobals === "function") attachKangCaoGlobals();
+if (typeof attachChatGlobals === "function") attachChatGlobals();
+if (typeof attachAIGlobals === "function") attachAIGlobals();
 
 /* ===== js/net.js ===== */
 
@@ -10564,7 +12129,12 @@ const ALWAYS_ALLOWED = [
     'togglePool','toggleRuleLang','toggleRuleText','toggleCoordDebug',
     'openSettings','openGameRules','openSave','openLoad',
     'undoLastStep','changeScore',
-    'retreatInvaders'    // ★ both sides can retreat during a battle
+    'retreatInvaders',   // ★ both sides can retreat during a battle
+    'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
+    'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
+    'useKangCaoStrategist','passKangCao',
+    'selectBattleStriker','rollBattleDie','rollAllBattleDice',
+    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'
 ];
 
 /* Which side is currently allowed to perform real game actions */
@@ -11043,6 +12613,7 @@ net.createRoom = function(){
 
             if (data.type==='HELLO'){ net.remoteName = data.name || '訪客'; return; }
             if (data.type==='REQUEST_STATE'){ net.broadcastNow(); return; }
+            if (data.type==='CHAT'){ if (typeof window.__receiveChatMessage==='function') window.__receiveChatMessage(data.msg); return; }
         });
         c.on('close', ()=>{
             net.conn = null;
@@ -11130,6 +12701,7 @@ net.joinRoom = function(prefilledCode){
                 return;
             }
             // ★ NEW: host changed the control mode
+            if (data.type==='CHAT'){ if (typeof window.__receiveChatMessage==='function') window.__receiveChatMessage(data.msg); return; }
             if (data.type==='CONTROL_MODE'){
                 net.controlMode = data.mode === 'turn' ? 'turn' : 'shared';
                 try { sessionStorage.setItem('caowei_ctrlMode', net.controlMode); } catch(e){ console.warn('[net] ignored error:', e); }
@@ -11259,6 +12831,8 @@ function ensureName(){
 log('online patch loaded ✔');
 })();
 
+window.__netSendChat = function(msg){ const n = window.__net; if (n && n.conn) { try { n.conn.send({ type:'CHAT', msg }); } catch(e){ console.warn('[net] chat send failed', e); } } };
+
 if (typeof attachBattleGlobals === "function" && !window.__getBattleSyncState) attachBattleGlobals();
 if (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState) attachKangCaoGlobals();
 
@@ -11296,6 +12870,42 @@ if (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState)
     <div class="kangcao-strats" id="kangcao-strats"></div>
     <div class="kangcao-footer" id="kangcao-footer-actions"></div>
   </div>
+</div>
+
+<div class="sg-chat-widget" id="sg-chat-widget">
+  <div class="sg-chat-drawer" id="sg-chat-drawer" style="display:none;">
+    <div class="sg-chat-header">
+      <span>💬 對局聊天</span>
+      <button class="sg-chat-close" onclick="toggleChatDrawer()" title="收起聊天">✕</button>
+    </div>
+    <div class="sg-chat-messages" id="sg-chat-messages">
+      <div class="sg-chat-empty">暫無訊息，點擊表情或輸入文字開始聊天！</div>
+    </div>
+    <div class="sg-chat-quick">
+      <div class="sg-chat-emojis">
+        <button class="sg-emoji-btn" onclick="sendChatText('😂')">😂</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('😱')">😱</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('🤔')">🤔</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('👍')">👍</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('🔥')">🔥</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('😭')">😭</button>
+      </div>
+      <div class="sg-chat-phrases">
+        <button class="sg-phrase-btn" onclick="sendChatText('好棋！')">好棋！</button>
+        <button class="sg-phrase-btn" onclick="sendChatText('快點出牌')">快點出牌</button>
+        <button class="sg-phrase-btn" onclick="sendChatText('承讓')">承讓</button>
+        <button class="sg-phrase-btn" onclick="sendChatText('求饒')">求饒</button>
+      </div>
+    </div>
+    <div class="sg-chat-input-row">
+      <input class="sg-chat-input" id="sg-chat-input" type="text" maxlength="200" placeholder="輸入訊息…" onkeydown="if(event.key==='Enter'){submitChatInput();}">
+      <button class="sg-chat-send" onclick="submitChatInput()">發送</button>
+    </div>
+  </div>
+  <button class="sg-chat-toggle" id="sg-chat-toggle" onclick="toggleChatDrawer()" title="開啟 / 收起聊天">
+    <span>💬 聊天</span>
+    <span class="sg-chat-badge" id="sg-chat-badge" style="display:none;">0</span>
+  </button>
 </div>
 
 </body>

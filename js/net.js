@@ -73,7 +73,12 @@ const ALWAYS_ALLOWED = [
     'togglePool','toggleRuleLang','toggleRuleText','toggleCoordDebug',
     'openSettings','openGameRules','openSave','openLoad',
     'undoLastStep','changeScore',
-    'retreatInvaders'    // ★ both sides can retreat during a battle
+    'retreatInvaders',   // ★ both sides can retreat during a battle
+    'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
+    'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
+    'useKangCaoStrategist','passKangCao',
+    'selectBattleStriker','rollBattleDie','rollAllBattleDice',
+    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'
 ];
 
 /* Which side is currently allowed to perform real game actions */
@@ -552,6 +557,7 @@ net.createRoom = function(){
 
             if (data.type==='HELLO'){ net.remoteName = data.name || '訪客'; return; }
             if (data.type==='REQUEST_STATE'){ net.broadcastNow(); return; }
+            if (data.type==='CHAT'){ if (typeof window.__receiveChatMessage==='function') window.__receiveChatMessage(data.msg); return; }
         });
         c.on('close', ()=>{
             net.conn = null;
@@ -639,6 +645,7 @@ net.joinRoom = function(prefilledCode){
                 return;
             }
             // ★ NEW: host changed the control mode
+            if (data.type==='CHAT'){ if (typeof window.__receiveChatMessage==='function') window.__receiveChatMessage(data.msg); return; }
             if (data.type==='CONTROL_MODE'){
                 net.controlMode = data.mode === 'turn' ? 'turn' : 'shared';
                 try { sessionStorage.setItem('caowei_ctrlMode', net.controlMode); } catch(e){ console.warn('[net] ignored error:', e); }
@@ -767,3 +774,5 @@ function ensureName(){
 })();
 log('online patch loaded ✔');
 })();
+
+window.__netSendChat = function(msg){ const n = window.__net; if (n && n.conn) { try { n.conn.send({ type:'CHAT', msg }); } catch(e){ console.warn('[net] chat send failed', e); } } };

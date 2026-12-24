@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.14</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.30</title>
 <!-- __INLINE_CSS__ -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -722,6 +722,42 @@
     <div class="kangcao-strats" id="kangcao-strats"></div>
     <div class="kangcao-footer" id="kangcao-footer-actions"></div>
   </div>
+</div>
+
+<div class="sg-chat-widget" id="sg-chat-widget">
+  <div class="sg-chat-drawer" id="sg-chat-drawer" style="display:none;">
+    <div class="sg-chat-header">
+      <span>💬 對局聊天</span>
+      <button class="sg-chat-close" onclick="toggleChatDrawer()" title="收起聊天">✕</button>
+    </div>
+    <div class="sg-chat-messages" id="sg-chat-messages">
+      <div class="sg-chat-empty">暫無訊息，點擊表情或輸入文字開始聊天！</div>
+    </div>
+    <div class="sg-chat-quick">
+      <div class="sg-chat-emojis">
+        <button class="sg-emoji-btn" onclick="sendChatText('😂')">😂</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('😱')">😱</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('🤔')">🤔</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('👍')">👍</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('🔥')">🔥</button>
+        <button class="sg-emoji-btn" onclick="sendChatText('😭')">😭</button>
+      </div>
+      <div class="sg-chat-phrases">
+        <button class="sg-phrase-btn" onclick="sendChatText('好棋！')">好棋！</button>
+        <button class="sg-phrase-btn" onclick="sendChatText('快點出牌')">快點出牌</button>
+        <button class="sg-phrase-btn" onclick="sendChatText('承讓')">承讓</button>
+        <button class="sg-phrase-btn" onclick="sendChatText('求饒')">求饒</button>
+      </div>
+    </div>
+    <div class="sg-chat-input-row">
+      <input class="sg-chat-input" id="sg-chat-input" type="text" maxlength="200" placeholder="輸入訊息…" onkeydown="if(event.key==='Enter'){submitChatInput();}">
+      <button class="sg-chat-send" onclick="submitChatInput()">發送</button>
+    </div>
+  </div>
+  <button class="sg-chat-toggle" id="sg-chat-toggle" onclick="toggleChatDrawer()" title="開啟 / 收起聊天">
+    <span>💬 聊天</span>
+    <span class="sg-chat-badge" id="sg-chat-badge" style="display:none;">0</span>
+  </button>
 </div>
 
 </body>

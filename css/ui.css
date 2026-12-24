@@ -773,38 +773,153 @@
   cursor: pointer;
 }
 
-/* ==== iPhone Landscape Fix: keep map + diplo + strategist visible ==== */
+/* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --dice-size: 52px;
+    --btn-size: 52px;
+  }
   body {
-    padding-bottom: 12px;
+    padding-bottom: 8px;
+  }
+  /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
+  .game-wrapper, #game-board {
+    padding-right: 68px !important;
+    box-sizing: border-box;
+  }
+  #round-bar {
+    --rb-box: 46px !important;
+    width: 60px !important;
+    right: 4px !important;
+    top: 4px !important;
+    padding: 6px 4px !important;
+    max-height: 96vh !important;
+    overflow-y: auto !important;
+    font-size: 10px !important;
+  }
+  #round-bar .auto-check {
+    font-size: 9px !important;
+    gap: 2px !important;
+  }
+  #round-bar .auto-check input {
+    width: 12px !important;
+    height: 12px !important;
+  }
+  .rule-text {
+    font-size: 12px !important;
+    padding: 5px 10px !important;
+    line-height: 1.4 !important;
+  }
+  .rule-text .rule-title {
+    font-size: 13px !important;
   }
   .bottom-controls-row {
     display: flex !important;
     flex-direction: row !important;
     align-items: center !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
     flex-wrap: nowrap !important;
     gap: 8px !important;
     position: sticky;
     bottom: 0;
     z-index: 400;
-    background: rgba(20, 24, 30, 0.94);
-    padding: 4px 8px !important;
+    background: rgba(20, 24, 30, 0.96);
+    padding: 4px 70px 4px 8px !important;
     border-top: 1px solid #445061;
+    width: 100% !important;
+    box-sizing: border-box !important;
   }
   .strategist-section {
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    overflow-x: auto !important;
-    max-width: 68vw !important;
-    flex-shrink: 1 !important;
+    margin-top: 0 !important;
+    padding: 4px 6px !important;
+    gap: 6px !important;
+    overflow: visible !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
   }
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
+    gap: 5px !important;
+    align-items: center !important;
+  }
+  .strategist-section .strategist-piece {
+    width: 50px !important;
+    height: 50px !important;
+    position: relative !important;
+    flex: 0 0 50px !important;
+  }
+  .strategist-section .strategist-piece .strat-outer-flip {
+    width: 110px !important;
+    height: 110px !important;
+    transform: scale(0.455) !important;
+    transform-origin: top left !important;
+  }
+  .strategist-section .strategist-piece.flipped .strat-outer-flip {
+    transform: scale(0.455) rotateY(180deg) !important;
+  }
+  /* Compact Battle UI so banner + both sides + dice + buttons fit on one phone screen */
+  .battle-panel {
+    width: min(92vw, 760px) !important;
+    max-height: 94vh !important;
+    padding: 8px 10px !important;
     gap: 6px !important;
-    transform-origin: left center;
+    overflow-y: auto !important;
+  }
+  .battle-banner {
+    font-size: 13px !important;
+    padding: 5px 10px !important;
+  }
+  .battle-columns {
+    gap: 8px !important;
+  }
+  .battle-col-title {
+    font-size: 12px !important;
+    margin-bottom: 4px !important;
+  }
+  .battle-piece-grid {
+    gap: 6px !important;
+    padding: 2px !important;
+  }
+  .battle-piece-slot {
+    padding: 3px !important;
+    gap: 2px !important;
+  }
+  .battle-piece-stage {
+    width: 72px !important;
+    height: 66px !important;
+    position: relative !important;
+    overflow: hidden !important;
+  }
+  .battle-piece-slot .troop-wrapper.in-battle {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    transform: scale(0.56) !important;
+    transform-origin: top left !important;
+    margin: 0 !important;
+  }
+  .battle-footer {
+    padding-top: 6px !important;
+    gap: 8px !important;
+  }
+  .battle-die-big {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  .battle-die-dots {
+    padding: 5px !important;
+  }
+  .battle-die-dots .dot {
+    width: 6px !important;
+    height: 6px !important;
+  }
+  .battle-action-btn, .battle-retreat-btn {
+    padding: 5px 10px !important;
+    font-size: 12px !important;
   }
 }
 
@@ -1343,21 +1458,216 @@
 }
 
 /* ── 羽扇 (feather fan) icon on every strategist inner square top-right corner (v1.14) ── */
-.strategist-piece:not(#emperor-piece) .strategist-inner {
+.strategist-piece:not(#emperor-piece) .strategist-inner,
+.strategist-piece:not(#emperor-piece) .strategist-inner-back {
   position: relative;
 }
-.strategist-piece:not(#emperor-piece) .strategist-inner::after {
+.strategist-piece:not(#emperor-piece) .strategist-inner::after,
+.strategist-piece:not(#emperor-piece) .strategist-inner-back::after {
   content: "";
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 24px;
-  height: 24px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e293b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22v-9'/%3E%3Cpath d='M12 13C7.5 11.5 4.5 8 5.5 3.8C7.8 2.4 10 2 12 2s4.2.4 6.5 1.8C19.5 8 16.5 11.5 12 13z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Cpath d='M12 13V2.5'/%3E%3Cpath d='M12 13L8.2 3.8'/%3E%3Cpath d='M12 13l3.8-9.2'/%3E%3C/svg%3E");
+  top: 1px;
+  right: 1px;
+  width: 30px;
+  height: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e293b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22.5v-3.5' stroke-width='2.1'/%3E%3Cpath d='M12 19C4 17.5 1.2 11.2 2.4 4.8C5.6 1.8 8.8 1 12 1s6.4.8 9.6 3.8C22.8 11.2 20 17.5 12 19z' fill='%23ffffff' fill-opacity='0.94'/%3E%3Cpath d='M12 19V1.5'/%3E%3Cpath d='M12 19L6.5 3.6'/%3E%3Cpath d='M12 19l5.5-15.4'/%3E%3Cpath d='M12 19L3.5 9.2'/%3E%3Cpath d='M12 19l8.5-9.8'/%3E%3C/svg%3E");
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
   transform: rotate(45deg);
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 0.94;
+}
+
+/* ── Sanguosha-style Bottom-Left Expandable Chat (v1.15) ── */
+.sg-chat-widget {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 19500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: inherit;
+}
+.sg-chat-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid #FFD700;
+  background: linear-gradient(180deg, #1e293b, #0f172a);
+  color: #fde68a;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.sg-chat-toggle:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(255, 215, 0, 0.35);
+}
+.sg-chat-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #0f172a;
+}
+.sg-chat-drawer {
+  width: min(320px, 88vw);
+  height: 360px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid rgba(255, 215, 0, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f8fafc;
+}
+.sg-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(30, 41, 59, 0.95);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+  font-size: 14px;
+  font-weight: 800;
+  color: #FFD700;
+}
+.sg-chat-close {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.sg-chat-close:hover { color: #ef4444; }
+.sg-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sg-chat-empty {
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 24px;
+}
+.sg-chat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.85);
+  border-left: 3px solid #64748b;
+}
+.sg-chat-msg.is-cao { border-left-color: #6fb6ff; }
+.sg-chat-msg.is-anti { border-left-color: #fb923c; }
+.sg-chat-sender {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.sg-chat-msg.is-cao .sg-chat-sender { color: #93c5fd; }
+.sg-chat-msg.is-anti .sg-chat-sender { color: #fdba74; }
+.sg-chat-text {
+  font-size: 13px;
+  color: #f8fafc;
+  word-break: break-word;
+}
+.sg-chat-text.is-emoji {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.sg-chat-quick {
+  padding: 6px 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sg-chat-emojis, .sg-chat-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sg-emoji-btn {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.9);
+  border-radius: 6px;
+  font-size: 17px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.sg-emoji-btn:hover { border-color: #FFD700; }
+.sg-phrase-btn {
+  border: 1px solid rgba(255, 215, 0, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  color: #fde68a;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.sg-phrase-btn:hover { background: rgba(180, 83, 9, 0.45); }
+.sg-chat-input-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.95);
+}
+.sg-chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 13px;
+  outline: none;
+}
+.sg-chat-input:focus { border-color: #FFD700; }
+.sg-chat-send {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #FFD700;
+  background: linear-gradient(180deg, #c8a040, #8a6020);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ── AI human-like click indicator ring (v1.16) ── */
+.ai-click-pulse {
+  outline: 3px solid #FFD700 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.95) !important;
+  transform: scale(1.04) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease !important;
 }

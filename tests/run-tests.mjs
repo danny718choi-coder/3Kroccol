@@ -15,6 +15,7 @@ import {
   computeRegionLayout
 } from '../js/layout.js';
 import { validateGameState, sanitizeTroopLocation } from '../js/state.js';
+import { simulateBattleEV, evaluateBoardState, searchBestAction, computeCaoVP, buildStrategicPlan, generateLegalActions } from '../js/ai.js';
 import { sortBattleTroops, computeNextStrikeTurn, getHighestHpTargets } from '../js/battle.js';
 import {
   setManagedTimeout,
@@ -258,6 +259,302 @@ test('faction dice numbers: zhangxiu=3 and zhangyang=4 in data and HTML', () => 
   const yaLine = html.split('\n').find((l) => l.includes('piece-zhangyang'));
   assert.ok(xiLine && xiLine.includes('data-dice="3"') && !xiLine.includes('data-dice="4"'), 'piece-zhangxiu must use data-dice="3"');
   assert.ok(yaLine && yaLine.includes('data-dice="4"') && !yaLine.includes('data-dice="3"'), 'piece-zhangyang must use data-dice="4"');
+});
+
+test('AI simulateBattleEV favors overwhelming Cao Cao force over weak defender', () => {
+  const st = {
+    caocao: { hp: 4, maxHp: 4, combat: 4 },
+    xiahoudun: { hp: 4, maxHp: 4, combat: 2 },
+    dianwei: { hp: 1, maxHp: 1, combat: 5 },
+    zhangyang_troop: { hp: 1, maxHp: 4, combat: 2 }
+  };
+  const ev = simulateBattleEV(['caocao', 'xiahoudun', 'dianwei'], ['zhangyang_troop'], troopConfig, st, 200);
+  assert.ok(ev.atkWinRate > 0.9, `expected atkWinRate > 0.9, got ${ev.atkWinRate}`);
+  assert.ok(ev.evScore > 0, `expected positive evScore, got ${ev.evScore}`);
+});
+
+test('AI evaluateBoardState rewards VP >= 7 threshold (先手) over VP = 6 (抗曹風險)', () => {
+  const base = {
+    round: 3,
+    caoTurn: true,
+    troopState: {
+      caocao: { location: 'region-chenliu', hp: 4, maxHp: 4, combat: 4 },
+      caoren: { location: 'region-huainan', hp: 4, maxHp: 4, combat: 3 },
+      caohong: { location: 'region-xiapi', hp: 3, maxHp: 3, combat: 2 }
+    },
+    diplo: {
+      liubei: { col: 'zhongli', flipped: false },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'zhongli', flipped: false },
+      zhangyang: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: { caocao: 2 },
+    emperorReady: true
+  };
+  assert.equal(computeCaoVP(base), 6);
+  const s6 = evaluateBoardState(base);
+  const with7 = {
+    ...base,
+    troopState: {
+      ...base.troopState,
+      xiahoudun: { location: 'region-yingchuan', hp: 2, maxHp: 4, combat: 2 }
+    }
+  };
+  assert.equal(computeCaoVP(with7), 8);
+  const s8 = evaluateBoardState(with7);
+  assert.ok(s8 > s6 + 40, `expected VP 8 (${s8}) to strongly beat VP 6 (${s6})`);
+});
+
+test('AI searchBestAction returns a legal multi-ply lookahead decision with reasoning', () => {
+  const st = {
+    round: 2,
+    caoTurn: true,
+    troopState: {
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 },
+      xiahoudun: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 2 },
+      jiling: { location: 'region-huainan', hp: 2, maxHp: 4, combat: 2 },
+      yuanshu_troop: { location: 'region-huainan', hp: 2, maxHp: 4, combat: 2 }
+    },
+    diplo: {
+      liubei: { col: 'zhongli', flipped: false },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'zhongli', flipped: false },
+      zhangyang: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: { caocao: 2 },
+    emperorReady: true
+  };
+  const res = searchBestAction(st, 'cao', { maxDepth: 2, beamWidth: 6, timeBudgetMs: 800 });
+  assert.ok(res.bestAction && res.bestAction.type !== 'pass', 'AI should pick a proactive move');
+  assert.ok(res.depthReached >= 1, 'AI should complete at least depth 1');
+  assert.ok(typeof res.reasoning === 'string' && res.reasoning.includes('推演'), 'AI should return Chinese reasoning');
+});
+
+test('AI simulateBattleEV models Rule 11 strategist rerolls (weakens 2-combat attacker)', () => {
+  const st = {
+    jiling: { hp: 4, maxHp: 4, combat: 2 },
+    caoren: { hp: 4, maxHp: 4, combat: 3 }
+  };
+  const noStrat = simulateBattleEV(['jiling'], ['caoren'], troopConfig, st, 400, { atkStrats: 0, defStrats: 0 });
+  const withDefStrat = simulateBattleEV(['jiling'], ['caoren'], troopConfig, st, 400, { atkStrats: 0, defStrats: 3 });
+  assert.ok(withDefStrat.expectedDefHpLost < noStrat.expectedDefHpLost,
+    `defender strategists should reduce expected damage taken (${withDefStrat.expectedDefHpLost} vs ${noStrat.expectedDefHpLost})`);
+});
+
+test('AI simulateBattleEV tracks attrition/cripple metrics for pinning raids (呂布+高順 vs 曹仁)', () => {
+  const st = {
+    lvbu_troop: { hp: 2, maxHp: 2, combat: 4 },
+    gaoshun: { hp: 1, maxHp: 1, combat: 5 },
+    caoren: { hp: 4, maxHp: 4, combat: 3 }
+  };
+  const ev = simulateBattleEV(['lvbu_troop', 'gaoshun'], ['caoren'], troopConfig, st, 300, { atkStrats: 0, defStrats: 0 });
+  assert.ok(typeof ev.probDefDmg2Plus === 'number' && ev.probDefDmg2Plus > 0.35,
+    `expected meaningful >=2 dmg disruption rate, got ${ev.probDefDmg2Plus}`);
+});
+
+
+test('AI evaluateBoardState rewards pinning crippled enemy in 反曹 slot over Rule 5.1 elimination', () => {
+  const baseDiplo = {
+    liubei: { col: 'zhongli', flipped: false },
+    liubiao: { col: 'zhongli', flipped: false },
+    zhangxiu: { col: 'zhongli', flipped: false },
+    zhangyang: { col: 'fancao', flipped: true },
+    yuanshu: { col: 'fancao', flipped: true },
+    lvbu: { col: 'fancao', flipped: true }
+  };
+  const pinnedState = {
+    round: 2,
+    caoTurn: true,
+    troopState: {
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 },
+      zhangyang_troop: { location: 'region-henei', hp: 1, maxHp: 4, combat: 2 }
+    },
+    diplo: baseDiplo,
+    fallen: new Set(),
+    strategists: { caocao: 2 },
+    emperorReady: true
+  };
+  const elimState = {
+    ...pinnedState,
+    troopState: {
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 }
+    },
+    diplo: {
+      ...baseDiplo,
+      zhangyang: { col: 'eliminated', flipped: true }
+    },
+    fallen: new Set(['zhangyang'])
+  };
+  const sPinned = evaluateBoardState(pinnedState);
+  const sElim = evaluateBoardState(elimState);
+  assert.ok(sPinned > sElim, `pinning crippled zhangyang (${sPinned}) should score higher for Cao than triggering Rule 5.1 elimination (${sElim})`);
+});
+
+test('AI evaluateBoardState penalizes leaving 2-VP province exposed to adjacent enemy stack', () => {
+  const guarded = {
+    round: 2,
+    caoTurn: true,
+    troopState: {
+      caocao: { location: 'region-chenliu', hp: 4, maxHp: 4, combat: 4 },
+      xiahoudun: { location: 'region-chenliu', hp: 4, maxHp: 4, combat: 2 },
+      lvbu_troop: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 },
+      gaoshun: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 5 }
+    },
+    diplo: {
+      liubei: { col: 'zhongli', flipped: false },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'zhongli', flipped: false },
+      zhangyang: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: { caocao: 2 },
+    emperorReady: true
+  };
+  const exposed = {
+    ...guarded,
+    troopState: {
+      ...guarded.troopState,
+      caocao: { location: 'region-chenliu', hp: 1, maxHp: 4, combat: 4 },
+      xiahoudun: { location: 'region-chenliu', hp: 1, maxHp: 4, combat: 2 }
+    }
+  };
+  const sGuarded = evaluateBoardState(guarded);
+  const sExposed = evaluateBoardState(exposed);
+  assert.ok(sGuarded - sExposed > 30, `guarded 陳留 (${sGuarded}) should strongly outscore exposed 陳留 (${sExposed})`);
+});
+
+test('AI buildStrategicPlan generates a 3-round plan for both Cao Cao and Anti-Cao', () => {
+  const st = {
+    round: 2,
+    caoTurn: true,
+    troopState: {
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 },
+      xiahoudun: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 2 },
+      jiling: { location: 'region-huainan', hp: 2, maxHp: 4, combat: 2 },
+      lvbu_troop: { location: 'region-xiapi', hp: 4, maxHp: 4, combat: 4 }
+    },
+    diplo: {
+      liubei: { col: 'zhongli', flipped: false },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'zhongli', flipped: false },
+      zhangyang: { col: 'fancao', flipped: true },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: { caocao: 2, lvbu: 1 },
+    emperorReady: true
+  };
+  const caoPlan = buildStrategicPlan(st, 'cao');
+  assert.equal(caoPlan.thisRound.length, 3);
+  assert.equal(caoPlan.rounds.length, 3);
+  assert.ok(caoPlan.thisRound.every(t => t.myAction && t.enemyCounter), 'Each turn should have myAction and enemyCounter');
+  assert.ok(caoPlan.nextRound && caoPlan.nextRound.round === 3 && caoPlan.nextRound.suggestedOpening, 'Should include nextRound brief lookahead');
+  assert.ok(caoPlan.summary.includes('三動推演') && caoPlan.summary.includes('下回合'), `Cao summary format check failed: ${caoPlan.summary}`);
+  const antiPlan = buildStrategicPlan(st, 'anti');
+  assert.equal(antiPlan.thisRound.length, 3);
+  assert.ok(antiPlan.nextRound && antiPlan.nextRound.firstSide, 'Anti plan should project next-round turn order');
+  assert.ok(antiPlan.summary.includes('反曹方') && antiPlan.summary.includes('防敵：'), `Anti summary format check failed: ${antiPlan.summary}`);
+});
+
+
+test('AI evaluateBoardState strongly rewards healing wounded high-combat generals (1->2 HP)', () => {
+  const base = {
+    round: 2,
+    caoTurn: true,
+    troopState: {
+      caocao: { location: 'region-qiao', hp: 1, maxHp: 4, combat: 4 },
+      caoren: { location: 'region-chenliu', hp: 4, maxHp: 4, combat: 3 }
+    },
+    diplo: {
+      liubei: { col: 'zhongli', flipped: false },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'zhongli', flipped: false },
+      zhangyang: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: { caocao: 2 },
+    emperorReady: true
+  };
+  const healed = {
+    ...base,
+    troopState: {
+      ...base.troopState,
+      caocao: { location: 'region-qiao', hp: 2, maxHp: 4, combat: 4 }
+    }
+  };
+  const delta = evaluateBoardState(healed) - evaluateBoardState(base);
+  assert.ok(delta >= 15, `expected healing wounded caocao 1->2 HP to gain >= 15 eval, got ${delta.toFixed(1)}`);
+});
+
+
+test('AI generateLegalActions enforces max 2 troops per move/attack (e.g. 劉備+關羽+張飛)', () => {
+  const st = {
+    round: 2,
+    caoTurn: true,
+    troopState: {
+      liubei_troop: { location: 'region-pei', hp: 3, maxHp: 3, combat: 2 },
+      guanyu: { location: 'region-pei', hp: 2, maxHp: 2, combat: 4 },
+      zhangfei: { location: 'region-pei', hp: 1, maxHp: 1, combat: 5 },
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 }
+    },
+    diplo: {
+      liubei: { col: 'fancao', flipped: true },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'zhongli', flipped: false },
+      zhangyang: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: {},
+    emperorReady: false
+  };
+  const acts = generateLegalActions(st, 'anti').filter(a => a.type === 'move' || a.type === 'attack');
+  assert.ok(acts.length > 0, 'Expected at least one move/attack action');
+  for (const a of acts) {
+    assert.ok(a.troopIds.length <= 2, `Action ${a.label} moved ${a.troopIds.length} troops (> 2): ${a.troopIds.join(',')}`);
+  }
+});
+
+
+test('AI blocks 2-step pass-through through neutral (zhongli) province (袁術 cannot cross neutral 劉備)', () => {
+  const st = {
+    round: 1,
+    caoTurn: false,
+    troopState: {
+      yuanshu_troop: { location: 'region-huainan', hp: 4, maxHp: 4, combat: 2 },
+      jiling: { location: 'region-huainan', hp: 4, maxHp: 4, combat: 2 },
+      liubei_troop: { location: 'region-pei', hp: 3, maxHp: 3, combat: 2 },
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 },
+      caohong: { location: 'region-jiyin', hp: 3, maxHp: 3, combat: 2 },
+      dianwei: { location: 'region-jiyin', hp: 1, maxHp: 1, combat: 5 }
+    },
+    diplo: {
+      liubei: { col: 'zhongli', flipped: false },
+      liubiao: { col: 'zhongli', flipped: false },
+      zhangxiu: { col: 'fancao', flipped: true },
+      zhangyang: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: {},
+    emperorReady: true
+  };
+  const acts = generateLegalActions(st, 'anti');
+  const illegal = acts.find(a => a.faction === 'yuanshu' && a.to === 'region-jiyin');
+  assert.equal(illegal, undefined, 'yuanshu must NOT reach region-jiyin through neutral liubei in region-pei');
 });
 
 if (!process.exitCode) {
