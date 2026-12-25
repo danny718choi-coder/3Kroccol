@@ -1,5 +1,5 @@
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.30)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.34)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *
@@ -48,7 +48,8 @@ function _factionSide(faction, diplo) {
   if (faction === 'caocao') return 'cao';
   const d = diplo[faction];
   if (d && d.col === 'liancao') return 'cao';
-  return 'anti';
+  if (d && d.col === 'fancao') return 'anti';
+  return 'neutral';
 }
 
 function _provinceController(provId, troopState, diplo) {
@@ -60,13 +61,16 @@ function _provinceController(provId, troopState, diplo) {
     }
   }
   if (factions.size === 0) return null;
-  let hasCao = false, hasAnti = false;
+  let hasCao = false, hasAnti = false, hasNeutral = false;
   for (const f of factions) {
-    if (_factionSide(f, diplo) === 'cao') hasCao = true;
-    else hasAnti = true;
+    const s = _factionSide(f, diplo);
+    if (s === 'cao') hasCao = true;
+    else if (s === 'anti') hasAnti = true;
+    else hasNeutral = true;
   }
-  if (hasCao && !hasAnti) return 'cao';
-  if (hasAnti && !hasCao) return 'anti';
+  if (hasCao && !hasAnti && !hasNeutral) return 'cao';
+  if (hasAnti && !hasCao && !hasNeutral) return 'anti';
+  if (hasNeutral && !hasCao && !hasAnti) return 'neutral';
   return 'contested';
 }
 
@@ -74,8 +78,14 @@ export function computeCaoVP(simState) {
   let vp = 0;
   for (const [provId, val] of Object.entries(PROVINCE_RESOURCES)) {
     if (val <= 0) continue;
-    const ctrl = _provinceController(provId, simState.troopState, simState.diplo);
-    if (ctrl === 'cao') vp += val;
+    let hasCao = false, hasNonCao = false;
+    for (const id in simState.troopState) {
+      const s = simState.troopState[id];
+      if (!s || s.location !== provId || s.hp <= 0) continue;
+      if (troopConfig[id].faction === 'caocao') hasCao = true;
+      else hasNonCao = true;
+    }
+    if (hasCao && !hasNonCao) vp += val;
   }
   return vp;
 }
@@ -217,12 +227,12 @@ export function simulateBattleEV(atkIds, defIds, cfgMap = troopConfig, stateMap 
   // Goal-aware EV: values attrition / tempo disruption (e.g. >= 2 dmg forcing heal!)
   // and safe crippling raids, NOT just binary wipeout wins.
   const evScore =
-    (atkWinRate * 22) -
-    (defWinRate * 28) +
-    (expectedDefHpLost * 9) -
-    (expectedAtkHpLost * 8.5) +
-    (probDefDmg2Plus * 14) +
-    (probDefCrippledNotKilled * 6) +
+    (atkWinRate * 18) -
+    (defWinRate * 24) +
+    (expectedDefHpLost * 10) -
+    (expectedAtkHpLost * 10.5) +
+    (probDefDmg2Plus * 16) +
+    (probDefCrippledNotKilled * 8) +
     (expectedDefWiped * 8) -
     (expectedAtkWiped * 11);
 
@@ -266,18 +276,22 @@ export function evaluateBoardState(simState) {
     if (!cfg || s.hp <= 0) continue;
     const f = cfg.faction;
     const side = _factionSide(f, simState.diplo);
+    if (side === 'neutral') continue;
     const sign = side === 'cao' ? 1 : -1;
     const combat = s.combat || cfg.combat;
     const power = s.hp * combat;
 
     if (s.location && s.location.startsWith('region-')) {
-      score += sign * (power * 1.4 + s.hp * 2.5);
+      // Passive 聯曹 allies don't score VP and can't attack without the Emperor — value them lower than core caocao forces.
+      const isLiancaoAlly = f !== 'caocao' && simState.diplo[f]?.col === 'liancao';
+      const roleMult = isLiancaoAlly ? (simState.emperorReady ? 0.7 : 0.45) : 1.0;
+      score += sign * roleMult * (power * 1.4 + s.hp * 2.5);
       // Wound / attrition penalty encourages healing damaged troops (especially high-combat stars & 1-HP units)
       const missingHp = Math.max(0, (s.maxHp || cfg.maxHp || s.hp) - s.hp);
       if (missingHp > 0) {
         const starFactor = combat >= 4 ? 2.2 : (combat >= 3 ? 1.5 : 1.0);
         const criticalBonus = s.hp <= 1 ? 6 : (s.hp === 2 ? 3 : 0);
-        score -= sign * (missingHp * 3.8 * starFactor + criticalBonus);
+        score -= sign * roleMult * (missingHp * 3.8 * starFactor + criticalBonus);
       }
       facPower[f] = (facPower[f] || 0) + power;
       facHp[f] = (facHp[f] || 0) + s.hp;
@@ -324,27 +338,40 @@ export function evaluateBoardState(simState) {
       continue;
     }
     if ((facOnMap[fac] || 0) > 0 && (facHp[fac] || 0) <= 2) {
-      const isCao = _factionSide(fac, simState.diplo) === 'cao';
+      const fSide = _factionSide(fac, simState.diplo);
+      if (fSide === 'neutral') continue;
+      const isCao = fSide === 'cao';
       // Cao wants to protect weak allies, and appreciates pinning crippled enemies alive instead of eliminating them
       score += isCao ? -6 : 5;
     }
   }
 
-  // 5. Key 2-VP province defense / exposed rear check (e.g. 陳留 / 淮南)
+  // 5. Multi-direction province exposure check (VP=2 cities + VP=1 chokepoints like 汝南/濟陰 & VP=7 先手 threshold)
   for (const [provId, resVal] of Object.entries(PROVINCE_RESOURCES)) {
-    if (resVal < 2) continue;
+    if (resVal <= 0) continue;
     const ctrl = _provinceController(provId, simState.troopState, simState.diplo);
     if (!ctrl || ctrl === 'contested') continue;
     const defPwr = (provPower[provId] && provPower[provId][ctrl]) || 0;
     const enemySide = ctrl === 'cao' ? 'anti' : 'cao';
     let maxAdjEnemy = 0;
+    let sumAdjEnemy = 0;
+    let dirCount = 0;
     for (const adj of (PROVINCE_ADJ[provId] || [])) {
       const ep = (provPower[adj] && provPower[adj][enemySide]) || 0;
-      if (ep > maxAdjEnemy) maxAdjEnemy = ep;
+      if (ep > 0) {
+        dirCount++;
+        sumAdjEnemy += ep;
+        if (ep > maxAdjEnemy) maxAdjEnemy = ep;
+      }
     }
-    if (maxAdjEnemy >= 8 && defPwr < maxAdjEnemy * 0.6) {
+    const effectiveThreat = Math.max(maxAdjEnemy, sumAdjEnemy * 0.65);
+    const losesFirstTurn = (ctrl === 'cao' && vp >= 7 && vp - resVal < 7);
+    const isHighRisk = resVal >= 2 || dirCount >= 2 || losesFirstTurn;
+    if (isHighRisk && effectiveThreat >= 8 && defPwr < effectiveThreat * 0.6) {
       const sign = ctrl === 'cao' ? -1 : 1;
-      const gapPenalty = Math.min(18, (maxAdjEnemy - defPwr) * 0.65);
+      const cap = (resVal >= 2 || losesFirstTurn) ? 22 : 14;
+      const mult = (resVal >= 2 || losesFirstTurn) ? 0.7 : 0.45;
+      const gapPenalty = Math.min(cap, (effectiveThreat - defPwr) * mult);
       score += sign * gapPenalty;
     }
   }
@@ -355,7 +382,9 @@ export function evaluateBoardState(simState) {
   }
   for (const [fac, cnt] of Object.entries(simState.strategists || {})) {
     if (cnt <= 0) continue;
-    const sign = _factionSide(fac, simState.diplo) === 'cao' ? 1 : -1;
+    const sSide = _factionSide(fac, simState.diplo);
+    if (sSide === 'neutral') continue;
+    const sign = sSide === 'cao' ? 1 : -1;
     score += sign * cnt * 5.5;
   }
 
@@ -485,15 +514,22 @@ export function generateLegalActions(simState, side) {
     const moveGroups = pickMoveGroups(stack.ids);
     for (const dst of targets) {
       const dstCtrl = _provinceController(dst, troopState, diplo);
-      const isEnemy = dstCtrl !== null && dstCtrl !== side;
+      const oppSide = side === 'cao' ? 'anti' : 'cao';
+      const isEnemy = dstCtrl === oppSide;
       if (isEnemy && isAllied && !simState.emperorReady) continue;
 
       for (const groupIds of moveGroups) {
         if (isEnemy) {
           const defIds = Object.keys(troopState).filter((id) =>
-            troopState[id].location === dst && troopState[id].hp > 0 && _factionSide(troopConfig[id].faction, diplo) !== side
+            troopState[id].location === dst && troopState[id].hp > 0 && _factionSide(troopConfig[id].faction, diplo) === oppSide
           );
           const defFactions = new Set(defIds.map((id) => troopConfig[id].faction));
+          // Anti-Cao should NOT waste turns grinding 0-VP 聯曹 allies (especially when face-up & flippable via 拉攏!).
+          if (side === 'anti' && !defFactions.has('caocao')) {
+            const anyFlippableAlly = Array.from(defFactions).some((df) => diplo[df] && diplo[df].col === 'liancao' && !diplo[df].flipped);
+            const allAllies = Array.from(defFactions).every((df) => diplo[df] && diplo[df].col === 'liancao');
+            if (allAllies && (anyFlippableAlly || !simState.emperorReady)) continue;
+          }
           const atkStrats = simState.strategists?.[stack.faction] || 0;
           let defStrats = 0;
           for (const df of defFactions) defStrats += (simState.strategists?.[df] || 0);
@@ -511,8 +547,8 @@ export function generateLegalActions(simState, side) {
             ev,
             label: `出征 ${stack.prov} → ${dst}（勝率 ${Math.round(ev.atkWinRate * 100)}%／重創率 ${Math.round(ev.probDefDmg2Plus * 100)}%）`
           });
-        } else if (PROVINCE_RESOURCES[dst] > 0 && dstCtrl !== side) {
-          // Capture unguarded VP province!
+        } else if (PROVINCE_RESOURCES[dst] > 0 && dstCtrl === null) {
+          // Capture truly empty VP province (do not enter neutral-held provinces)!
           actions.push({
             type: 'move',
             faction: stack.faction,
@@ -569,7 +605,7 @@ export function applySimAction(simState, action) {
         remLoss -= drop;
       }
     } else {
-      // Defender holds; attackers absorb expected HP loss
+      // Defender holds; both sides absorb expected HP loss (softening enables follow-up attacks!)
       let remLoss = Math.round(ev.expectedAtkHpLost);
       for (const id of action.troopIds) {
         if (remLoss <= 0) break;
@@ -577,6 +613,16 @@ export function applySimAction(simState, action) {
         next.troopState[id].hp -= drop;
         remLoss -= drop;
         if (next.troopState[id].hp <= 0) next.troopState[id].location = 'recovering';
+      }
+      let remDefLoss = Math.round(ev.expectedDefHpLost || 0);
+      const sortedDefs = [...action.defIds].sort((a, b) => (next.troopState[b]?.hp || 0) - (next.troopState[a]?.hp || 0));
+      for (const id of sortedDefs) {
+        if (remDefLoss <= 0) break;
+        const s = next.troopState[id];
+        if (!s || s.hp <= 0) continue;
+        const drop = Math.min(remDefLoss, Math.max(0, s.hp - 1));
+        s.hp -= drop;
+        remDefLoss -= drop;
       }
     }
   }

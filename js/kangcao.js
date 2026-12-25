@@ -369,6 +369,16 @@ export function useKangCaoStrategist(stratIdx) {
   if (!s) return;
   s.el.classList.add('flipped');
   s.el.classList.remove('kangcao-strat-cao', 'kangcao-strat-anti');
+  if (typeof window.bigLogEvent === 'function') {
+    const name = Array.from(s.el.querySelectorAll('.strat-outer-front .strategist-inner span'))
+      .map((sp) => sp.textContent).join('') || (s.chars || []).join('');
+    window.bigLogEvent('kangcao_strategist_reroll', {
+      name,
+      faction: s.faction || s.el.dataset.faction || null,
+      side: neededSide,
+      prevDice: Array.isArray(_kcState.dice) ? [..._kcState.dice] : null
+    });
+  }
   // Reroll BOTH dice and automatically return to ask_cao -> ask_anti!
   rollKangCaoPopup(true);
 }

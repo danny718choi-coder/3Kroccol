@@ -557,6 +557,83 @@ test('AI blocks 2-step pass-through through neutral (zhongli) province (袁術 c
   assert.equal(illegal, undefined, 'yuanshu must NOT reach region-jiyin through neutral liubei in region-pei');
 });
 
+
+test('AI Anti-Cao skips attacking face-up 0-VP 聯曹 ally (張繡 in 南陽) when flippable via 拉攏', () => {
+  const st = {
+    round: 2,
+    caoTurn: false,
+    troopState: {
+      zhangxiu_troop: { location: 'region-nanyang', hp: 2, maxHp: 4, combat: 3 },
+      hucheer: { location: 'region-nanyang', hp: 1, maxHp: 1, combat: 4 },
+      caimao: { location: 'region-xiangyang', hp: 4, maxHp: 4, combat: 2 },
+      caocao: { location: 'region-qiao', hp: 4, maxHp: 4, combat: 4 },
+      yujin: { location: 'region-chenliu', hp: 2, maxHp: 2, combat: 3 }
+    },
+    diplo: {
+      zhangxiu: { col: 'liancao', flipped: false },
+      liubiao: { col: 'fancao', flipped: true },
+      liubei: { col: 'zhongli', flipped: false },
+      yuanshu: { col: 'fancao', flipped: true },
+      lvbu: { col: 'fancao', flipped: true },
+      zhangyang: { col: 'fancao', flipped: true }
+    },
+    fallen: new Set(),
+    strategists: {},
+    emperorReady: true
+  };
+  const acts = generateLegalActions(st, 'anti');
+  const badAtk = acts.find(a => a.type === 'attack' && a.to === 'region-nanyang');
+  assert.equal(badAtk, undefined, 'Anti-Cao should NOT waste attacks on face-up 0-VP 聯曹 ally zhangxiu');
+  const diploFlip = acts.find(a => a.type === 'diplo' && a.faction === 'zhangxiu' && a.to === 'zhongli');
+  assert.ok(diploFlip, 'Anti-Cao should still have 拉攏 zhangxiu 至中立 available');
+});
+
+test('AI excludes neutral (zhongli) factions from Anti-Cao actions and power evaluation', () => {
+  const baseDiplo = {
+    liubei: { col: 'zhongli', flipped: false },
+    liubiao: { col: 'fancao', flipped: true },
+    zhangxiu: { col: 'zhongli', flipped: false },
+    zhangyang: { col: 'zhongli', flipped: false },
+    yuanshu: { col: 'fancao', flipped: true },
+    lvbu: { col: 'fancao', flipped: true }
+  };
+  const st = {
+    round: 1,
+    caoTurn: false,
+    troopState: {
+      caohong: { location: 'region-jiyin', hp: 3, maxHp: 3, combat: 2 },
+      dianwei: { location: 'region-jiyin', hp: 1, maxHp: 1, combat: 5 },
+      liubei_troop: { location: 'region-pei', hp: 3, maxHp: 3, combat: 2 },
+      guanyu: { location: 'region-pei', hp: 2, maxHp: 2, combat: 4 },
+      lvbu_troop: { location: 'region-xiapi', hp: 2, maxHp: 2, combat: 4 },
+      gaoshun: { location: 'region-xiapi', hp: 1, maxHp: 1, combat: 5 }
+    },
+    diplo: baseDiplo,
+    fallen: new Set(),
+    strategists: { liubei: 1, lvbu: 1 },
+    emperorReady: true
+  };
+  const antiActs = generateLegalActions(st, 'anti');
+  assert.equal(antiActs.find(a => a.faction === 'liubei' && (a.type === 'attack' || a.type === 'move' || a.type === 'heal' || a.type === 'deploy')), undefined,
+    'neutral liubei must NOT attack, move, heal, or deploy on Anti-Cao turn');
+  assert.ok(antiActs.find(a => a.faction === 'liubei' && a.type === 'diplo' && a.to === 'fancao'),
+    'Anti-Cao should still be able to 拉攏 neutral liubei');
+  const caoActs = generateLegalActions(st, 'cao');
+  assert.equal(caoActs.find(a => a.type === 'attack' && a.to === 'region-pei'), undefined,
+    'Cao Cao must NOT attack neutral region-pei');
+  const stNoLiubei = {
+    ...st,
+    troopState: {
+      caohong: st.troopState.caohong,
+      dianwei: st.troopState.dianwei,
+      lvbu_troop: st.troopState.lvbu_troop,
+      gaoshun: st.troopState.gaoshun
+    }
+  };
+  assert.equal(evaluateBoardState(st), evaluateBoardState(stNoLiubei),
+    'neutral liubei troops must NOT affect evaluateBoardState() power score');
+});
+
 if (!process.exitCode) {
   console.log(`\nAll ${passed} tests passed.`);
 }

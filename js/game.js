@@ -57,6 +57,7 @@ function bigLogEvent(type, data){
     }
   }
 }
+window.bigLogEvent = bigLogEvent;
 
 /* Compact game-state snapshot embedded in major events */
 function bigLogSnapshot(){
@@ -1329,12 +1330,17 @@ function aiExecuteLookaheadAction(action){
   if(!action || action.type === 'pass') return false;
   if(action.type === 'diplo'){
     const piece = document.querySelector('.chess-piece.piece-' + action.faction + ':not(.kc-chess-clone)');
+    const srcContent = piece?.parentElement?.closest('.diplo-content');
+    const fromArea = srcContent ? srcContent.id : 'unknown';
     const destId = action.to === 'liancao' ? 'content-liancao' : (action.to === 'zhongli' ? 'content-zhongli' : 'content-fancao');
     const destArea = document.getElementById(destId)?.querySelector('.piece-area');
     if(!piece || !destArea || destArea.children.length >= 4) return false;
     destArea.appendChild(piece);
     piece.classList.add('flipped');
     if(typeof updateDiploHeights === 'function') updateDiploHeights();
+    if(typeof bigLogEvent === 'function'){
+      bigLogEvent('diplo_move', { faction: action.faction, from: fromArea, to: destId, side: sideOfPlayerTurn() });
+    }
     if(typeof scheduleAutoSave === 'function') scheduleAutoSave();
     advanceRoundState();
     return true;
@@ -1383,6 +1389,8 @@ function aiExecuteLookaheadAction(action){
           scheduleAICheck();
           return;
         }
+      } else if(typeof bigLogEvent === 'function'){
+        bigLogEvent('ai_pass', { side, reason: res.reasoning || 'no_better_action' });
       }
     }
   }
