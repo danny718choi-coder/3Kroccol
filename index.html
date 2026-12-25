@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.34</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.35</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -1417,34 +1417,95 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --dice-size: 52px;
-    --btn-size: 52px;
+    --dice-size: 44px;
+    --btn-size: 44px;
   }
   body {
-    padding-bottom: 8px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
   .game-wrapper, #game-board {
-    padding-right: 68px !important;
+    padding-right: 80px !important;
+    padding-left: 8px !important;
+    padding-top: 6px !important;
+    gap: 28px !important;
     box-sizing: border-box;
   }
   #round-bar {
-    --rb-box: 46px !important;
-    width: 60px !important;
+    --rb-box: 44px !important;
+    width: 72px !important;
     right: 4px !important;
-    top: 4px !important;
-    padding: 6px 4px !important;
-    max-height: 96vh !important;
+    top: 4px;
+    transform: none !important;
+    padding: 5px 4px !important;
+    max-height: calc(100vh - 8px) !important;
     overflow-y: auto !important;
     font-size: 10px !important;
+    touch-action: pan-y;
+    box-sizing: border-box !important;
   }
+  #round-bar .left-status-group {
+    gap: 8px !important;
+  }
+  #round-bar .left-status-group .box-col {
+    gap: 3px !important;
+    width: 100% !important;
+  }
+  #round-bar .left-status-group .auto-check,
   #round-bar .auto-check {
-    font-size: 9px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    font-size: 8.5px !important;
     gap: 2px !important;
+    line-height: 1.1 !important;
+    width: 100% !important;
   }
+  #round-bar .left-status-group .auto-check span,
+  #round-bar .auto-check span {
+    white-space: nowrap !important;
+  }
+  #round-bar .left-status-group .auto-check input,
   #round-bar .auto-check input {
-    width: 12px !important;
-    height: 12px !important;
+    width: 11px !important;
+    height: 11px !important;
+    margin: 0 !important;
+    flex: 0 0 11px !important;
+  }
+  #round-bar .left-status-group .turn-inner span {
+    font-size: 13px !important;
+  }
+  #round-bar .left-status-group .vp-middle #score-display {
+    font-size: 18px !important;
+    padding-bottom: 8px !important;
+  }
+  #round-bar .left-status-group .vp-label {
+    font-size: 7.5px !important;
+    bottom: 2px !important;
+  }
+  #round-bar .left-status-group .score-box {
+    grid-template-columns: 12px 1fr 12px !important;
+  }
+  #round-bar .left-status-group .score-box button {
+    font-size: 12px !important;
+    padding: 0 !important;
+  }
+  #round-bar .round-num {
+    font-size: 18px !important;
+  }
+  #round-bar .round-text {
+    font-size: 7.5px !important;
+    bottom: 3px !important;
+  }
+  .sg-chat-widget {
+    left: 8px;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  .sg-chat-toggle {
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    gap: 4px !important;
   }
   .rule-text {
     font-size: 12px !important;
@@ -1465,7 +1526,7 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
     bottom: 0;
     z-index: 400;
     background: rgba(20, 24, 30, 0.96);
-    padding: 4px 70px 4px 8px !important;
+    padding: 3px 80px calc(3px + env(safe-area-inset-bottom, 0px)) 6px !important;
     border-top: 1px solid #445061;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -1488,19 +1549,19 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
     align-items: center !important;
   }
   .strategist-section .strategist-piece {
-    width: 50px !important;
-    height: 50px !important;
+    width: 42px !important;
+    height: 42px !important;
     position: relative !important;
-    flex: 0 0 50px !important;
+    flex: 0 0 42px !important;
   }
   .strategist-section .strategist-piece .strat-outer-flip {
     width: 110px !important;
     height: 110px !important;
-    transform: scale(0.455) !important;
+    transform: scale(0.382) !important;
     transform-origin: top left !important;
   }
   .strategist-section .strategist-piece.flipped .strat-outer-flip {
-    transform: scale(0.455) rotateY(180deg) !important;
+    transform: scale(0.382) rotateY(180deg) !important;
   }
   /* Compact Battle UI so banner + both sides + dice + buttons fit on one phone screen */
   .battle-panel {
@@ -2311,6 +2372,23 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   box-shadow: 0 0 18px rgba(255, 215, 0, 0.95) !important;
   transform: scale(1.04) !important;
   transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+/* ── Draggable Chat FAB & Right-Side #round-bar (v1.35) ── */
+.sg-chat-toggle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sg-chat-widget.is-dragging .sg-chat-toggle {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.55), 0 10px 26px rgba(0, 0, 0, 0.65);
+  cursor: grabbing;
+}
+#round-bar.is-dragging {
+  box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.6), 0 10px 24px rgba(0, 0, 0, 0.7);
+  opacity: 0.94;
 }
 
 </style>
@@ -5129,16 +5207,22 @@ let scaleSupported=true;
 const fallenFactions=new Set();
 const SAVE_VERSION=1;
 
+function _isMobileLandscape(){
+  return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+}
+function _effectiveBaseScale(){
+  return _isMobileLandscape() ? BASE_SCALE * 0.85 : BASE_SCALE;
+}
 function setScale(v){
   displayScale = v;
-  currentScale = v * BASE_SCALE;
+  currentScale = v * _effectiveBaseScale();
   const gb=document.getElementById('game-board');
   if(scaleSupported){try{gb.style.zoom=currentScale;}catch(e){scaleSupported=false;applyFallbackScale(gb,currentScale);}}
   else{applyFallbackScale(gb,currentScale);}
-/* ★ The round-bar lives outside #game-board, so zoom it explicitly */
+/* ★ The round-bar lives outside #game-board, so zoom it explicitly (except mobile landscape, sized in CSS) */
   const rb = document.getElementById('round-bar');
   if(rb){
-    if(scaleSupported){ try{ rb.style.zoom = currentScale; }catch(e){ console.warn('[game] ignored error:', e); } }
+    if(scaleSupported){ try{ rb.style.zoom = _isMobileLandscape() ? 1 : currentScale; }catch(e){ console.warn('[game] ignored error:', e); } }
   }
   const disp=document.getElementById('scale-display');
   if(disp) disp.textContent=Math.round(v*100)+'%';
@@ -9041,7 +9125,7 @@ function ensureRoundBar(){
 
   /* ★ Match the current UI scale + size the bar to the map's height */
   if(scaleSupported && typeof currentScale === 'number' && currentScale > 0){
-    try{ _roundBarEl.style.zoom = currentScale; }catch(e){ console.warn('[game] ignored error:', e); }
+    try{ _roundBarEl.style.zoom = _isMobileLandscape() ? 1 : currentScale; }catch(e){ console.warn('[game] ignored error:', e); }
   }
   {
     const s = (typeof currentScale === 'number' && currentScale > 0) ? currentScale : 1;
@@ -11233,17 +11317,210 @@ function submitChatInput() {
   sendChatText(val);
 }
 
+function _clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function _applyChatPos(widget, left, top) {
+  const w = widget.offsetWidth || 84;
+  const h = widget.offsetHeight || 40;
+  const clampedL = _clamp(left, 6, Math.max(6, window.innerWidth - w - 6));
+  const clampedT = _clamp(top, 6, Math.max(6, window.innerHeight - h - 6));
+  widget.style.left = clampedL + 'px';
+  widget.style.top = clampedT + 'px';
+  widget.style.right = 'auto';
+  widget.style.bottom = 'auto';
+  return { left: clampedL, top: clampedT };
+}
+
+function _initDraggableChat() {
+  const widget = document.getElementById('sg-chat-widget');
+  const toggle = document.getElementById('sg-chat-toggle');
+  if (!widget || !toggle || toggle.dataset.dragInit) return;
+  toggle.dataset.dragInit = '1';
+
+  const STORAGE_KEY = '3k_chat_pos';
+  const restorePos = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && typeof saved.left === 'number' && typeof saved.top === 'number') {
+        _applyChatPos(widget, saved.left, saved.top);
+      }
+    } catch (e) {}
+  };
+  restorePos();
+
+  let holdTimer = null;
+  let dragging = false;
+  let moved = false;
+  let suppressClick = false;
+  let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+  const cancelHold = () => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  };
+
+  toggle.addEventListener('pointerdown', (ev) => {
+    if (ev.button && ev.button !== 0) return;
+    const rect = widget.getBoundingClientRect();
+    startX = ev.clientX;
+    startY = ev.clientY;
+    origLeft = rect.left;
+    origTop = rect.top;
+    moved = false;
+    dragging = false;
+    cancelHold();
+    holdTimer = setTimeout(() => {
+      dragging = true;
+      widget.classList.add('is-dragging');
+      try { toggle.setPointerCapture(ev.pointerId); } catch (e) {}
+    }, 220);
+  });
+
+  toggle.addEventListener('pointermove', (ev) => {
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!dragging) {
+      if (Math.hypot(dx, dy) > 10) cancelHold();
+      return;
+    }
+    moved = true;
+    ev.preventDefault();
+    _applyChatPos(widget, origLeft + dx, origTop + dy);
+  });
+
+  const endDrag = (ev) => {
+    cancelHold();
+    if (dragging) {
+      widget.classList.remove('is-dragging');
+      if (moved) {
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 120);
+        const rect = widget.getBoundingClientRect();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ left: rect.left, top: rect.top })); } catch (e) {}
+      }
+      try { toggle.releasePointerCapture(ev.pointerId); } catch (e) {}
+    }
+    dragging = false;
+  };
+  toggle.addEventListener('pointerup', endDrag);
+  toggle.addEventListener('pointercancel', endDrag);
+
+  toggle.addEventListener('click', (ev) => {
+    if (suppressClick) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      suppressClick = false;
+    }
+  }, true);
+
+  window.addEventListener('resize', () => {
+    if (widget.style.top && widget.style.left) {
+      _applyChatPos(widget, parseFloat(widget.style.left) || 8, parseFloat(widget.style.top) || 8);
+    }
+  });
+}
+
+function _applyRoundBarTop(rb, top) {
+  const h = rb.offsetHeight || 200;
+  const maxTop = Math.max(4, window.innerHeight - Math.min(h, window.innerHeight - 8) - 4);
+  const clamped = _clamp(top, 4, maxTop);
+  rb.style.transform = 'none';
+  rb.style.top = clamped + 'px';
+  return clamped;
+}
+
+function _initDraggableRoundBar() {
+  const rb = document.getElementById('round-bar');
+  if (!rb || rb.dataset.dragInit) return;
+  rb.dataset.dragInit = '1';
+
+  const STORAGE_KEY = '3k_roundbar_top';
+  try {
+    const savedTop = parseFloat(localStorage.getItem(STORAGE_KEY));
+    if (!isNaN(savedTop)) _applyRoundBarTop(rb, savedTop);
+  } catch (e) {}
+
+  let holdTimer = null;
+  let dragging = false;
+  let moved = false;
+  let startY = 0, origTop = 0;
+
+  const cancelHold = () => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  };
+
+  rb.addEventListener('pointerdown', (ev) => {
+    if (ev.button && ev.button !== 0) return;
+    const isInteractive = !!ev.target.closest('button, input, label, select, textarea');
+    const rect = rb.getBoundingClientRect();
+    startY = ev.clientY;
+    origTop = rect.top;
+    moved = false;
+    dragging = false;
+    cancelHold();
+    // Long-press anywhere (220ms) OR quicker drag on empty background padding starts vertical drag
+    holdTimer = setTimeout(() => {
+      dragging = true;
+      rb.classList.add('is-dragging');
+      try { rb.setPointerCapture(ev.pointerId); } catch (e) {}
+    }, isInteractive ? 280 : 120);
+  });
+
+  rb.addEventListener('pointermove', (ev) => {
+    const dy = ev.clientY - startY;
+    if (!dragging) {
+      if (Math.abs(dy) > 10) cancelHold();
+      return;
+    }
+    moved = true;
+    ev.preventDefault();
+    _applyRoundBarTop(rb, origTop + dy);
+  });
+
+  const endDrag = (ev) => {
+    cancelHold();
+    if (dragging) {
+      rb.classList.remove('is-dragging');
+      if (moved) {
+        const rect = rb.getBoundingClientRect();
+        try { localStorage.setItem(STORAGE_KEY, String(rect.top)); } catch (e) {}
+      }
+      try { rb.releasePointerCapture(ev.pointerId); } catch (e) {}
+    }
+    dragging = false;
+  };
+  rb.addEventListener('pointerup', endDrag);
+  rb.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', () => {
+    if (rb.style.top) {
+      _applyRoundBarTop(rb, parseFloat(rb.style.top) || 4);
+    }
+  });
+}
+
+function initDraggableUI() {
+  _initDraggableChat();
+  _initDraggableRoundBar();
+}
+
 function attachChatGlobals() {
   window.toggleChatDrawer = toggleChatDrawer;
   window.sendChatText = sendChatText;
   window.submitChatInput = submitChatInput;
   window.__receiveChatMessage = receiveChatMessage;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDraggableUI, { once: true });
+  } else {
+    initDraggableUI();
+  }
 }
 
 
 /* ===== js/ai.js ===== */
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.34)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.35)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *
