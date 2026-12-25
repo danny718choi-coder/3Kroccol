@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.36</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.37</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -1417,18 +1417,18 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --dice-size: 82px;
-    --btn-size: 78px;
+    --dice-size: 68px;
+    --btn-size: 64px;
   }
   body {
     padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
   .game-wrapper, #game-board {
-    padding-right: 170px !important;
+    padding-right: 10px !important;
     padding-left: 10px !important;
-    padding-top: 6px !important;
-    gap: 20px !important;
+    padding-top: 4px !important;
+    gap: 18px !important;
     box-sizing: border-box;
   }
   #round-bar {
@@ -1518,12 +1518,12 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
     align-items: center !important;
     justify-content: flex-start !important;
     flex-wrap: nowrap !important;
-    gap: 14px !important;
+    gap: 10px !important;
     position: sticky;
     bottom: 0;
     z-index: 400;
     background: rgba(20, 24, 30, 0.96);
-    padding: 10px 170px calc(10px + env(safe-area-inset-bottom, 0px)) 16px !important;
+    padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)) 14px !important;
     border-top: 1px solid #445061;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -1542,31 +1542,35 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 10px !important;
+    gap: 8px !important;
     align-items: center !important;
   }
   .strategist-section .strategist-piece {
-    width: 76px !important;
-    height: 76px !important;
+    width: 64px !important;
+    height: 64px !important;
     position: relative !important;
-    flex: 0 0 76px !important;
+    flex: 0 0 64px !important;
   }
   .strategist-section .strategist-piece .strat-outer-flip {
     width: 110px !important;
     height: 110px !important;
-    transform: scale(0.691) !important;
+    transform: scale(0.582) !important;
     transform-origin: top left !important;
   }
   .strategist-section .strategist-piece.flipped .strat-outer-flip {
-    transform: scale(0.691) rotateY(180deg) !important;
+    transform: scale(0.582) rotateY(180deg) !important;
   }
   .dice-section {
-    gap: 10px !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    flex: 0 0 auto !important;
+    gap: 8px !important;
     align-items: center !important;
+    justify-content: flex-start !important;
   }
   .dice-section .dice-btn,
   .dice-section button {
-    font-size: 26px !important;
+    font-size: 20px !important;
   }
   .sg-chat-widget {
     left: 8px;
@@ -2468,7 +2472,7 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 <div class="status-box round-box" id="round-6"><span class="round-num">六</span><span class="round-text">198年 夏</span><div class="recovery-area" data-round="6"></div></div>
   <button class="round-bar-toggle-btn" id="round-bar-btn"
           onclick="toggleRoundBar()"
-          title="展開 / 收起右側回合列">回合列 ▶</button>
+          title="展開 / 收起手機模式面板">手機模式 ▶</button>
 </div>
 
 <div class="rule-text" id="rule-text" onclick="toggleRuleText()">
@@ -5220,7 +5224,7 @@ function _isMobileLandscape(){
   return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
 }
 function _effectiveBaseScale(){
-  return _isMobileLandscape() ? BASE_SCALE * 0.72 : BASE_SCALE;
+  return _isMobileLandscape() ? BASE_SCALE * 0.66 : BASE_SCALE;
 }
 function setScale(v){
   displayScale = v;
@@ -9175,7 +9179,7 @@ function toggleRoundBar(){
   const btn = document.getElementById('round-bar-btn');
   if(btn){
     btn.classList.toggle('active', roundBarVisible);
-    btn.textContent = roundBarVisible ? '回合列 ◀' : '回合列 ▶';
+    btn.textContent = roundBarVisible ? '手機模式 ◀' : '手機模式 ▶';
   }
 
   if(roundBarVisible){
@@ -9369,11 +9373,14 @@ function bootGame(){
     // ★ Auto-detect phone/tablet and set a compact scale ONCE per browser.
     (function autoDetectMobileScale(){
       try{
-        if(localStorage.getItem('caowei_autoScaleApplied') === '1') return;
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-                      || (window.innerWidth <= 820 && 'ontouchstart' in window);
-        if(isMobile) setScale(0.55);
-        localStorage.setItem('caowei_autoScaleApplied', '1');
+                      || (window.innerWidth <= 920 && 'ontouchstart' in window);
+        if(_isMobileLandscape()){
+          setScale(0.88);
+        } else if(localStorage.getItem('caowei_autoScaleApplied') !== '1'){
+          if(isMobile) setScale(0.55);
+          localStorage.setItem('caowei_autoScaleApplied', '1');
+        }
       }catch(e){ console.warn('[game] ignored error:', e); }
     })();
     if(typeof updateSemiRandomUI === 'function') updateSemiRandomUI();
@@ -11529,7 +11536,7 @@ function attachChatGlobals() {
 
 /* ===== js/ai.js ===== */
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.36)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.37)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *

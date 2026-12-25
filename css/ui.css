@@ -776,18 +776,18 @@
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --dice-size: 82px;
-    --btn-size: 78px;
+    --dice-size: 68px;
+    --btn-size: 64px;
   }
   body {
     padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
   .game-wrapper, #game-board {
-    padding-right: 170px !important;
+    padding-right: 10px !important;
     padding-left: 10px !important;
-    padding-top: 6px !important;
-    gap: 20px !important;
+    padding-top: 4px !important;
+    gap: 18px !important;
     box-sizing: border-box;
   }
   #round-bar {
@@ -877,12 +877,12 @@
     align-items: center !important;
     justify-content: flex-start !important;
     flex-wrap: nowrap !important;
-    gap: 14px !important;
+    gap: 10px !important;
     position: sticky;
     bottom: 0;
     z-index: 400;
     background: rgba(20, 24, 30, 0.96);
-    padding: 10px 170px calc(10px + env(safe-area-inset-bottom, 0px)) 16px !important;
+    padding: 6px 14px calc(6px + env(safe-area-inset-bottom, 0px)) 14px !important;
     border-top: 1px solid #445061;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -901,31 +901,35 @@
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 10px !important;
+    gap: 8px !important;
     align-items: center !important;
   }
   .strategist-section .strategist-piece {
-    width: 76px !important;
-    height: 76px !important;
+    width: 64px !important;
+    height: 64px !important;
     position: relative !important;
-    flex: 0 0 76px !important;
+    flex: 0 0 64px !important;
   }
   .strategist-section .strategist-piece .strat-outer-flip {
     width: 110px !important;
     height: 110px !important;
-    transform: scale(0.691) !important;
+    transform: scale(0.582) !important;
     transform-origin: top left !important;
   }
   .strategist-section .strategist-piece.flipped .strat-outer-flip {
-    transform: scale(0.691) rotateY(180deg) !important;
+    transform: scale(0.582) rotateY(180deg) !important;
   }
   .dice-section {
-    gap: 10px !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    flex: 0 0 auto !important;
+    gap: 8px !important;
     align-items: center !important;
+    justify-content: flex-start !important;
   }
   .dice-section .dice-btn,
   .dice-section button {
-    font-size: 26px !important;
+    font-size: 20px !important;
   }
   .sg-chat-widget {
     left: 8px;

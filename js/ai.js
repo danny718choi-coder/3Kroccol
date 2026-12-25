@@ -1,5 +1,5 @@
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.36)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.37)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *

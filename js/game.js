@@ -1614,7 +1614,7 @@ function _isMobileLandscape(){
   return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
 }
 function _effectiveBaseScale(){
-  return _isMobileLandscape() ? BASE_SCALE * 0.72 : BASE_SCALE;
+  return _isMobileLandscape() ? BASE_SCALE * 0.66 : BASE_SCALE;
 }
 function setScale(v){
   displayScale = v;
@@ -5569,7 +5569,7 @@ function toggleRoundBar(){
   const btn = document.getElementById('round-bar-btn');
   if(btn){
     btn.classList.toggle('active', roundBarVisible);
-    btn.textContent = roundBarVisible ? '回合列 ◀' : '回合列 ▶';
+    btn.textContent = roundBarVisible ? '手機模式 ◀' : '手機模式 ▶';
   }
 
   if(roundBarVisible){
@@ -5763,11 +5763,14 @@ function bootGame(){
     // ★ Auto-detect phone/tablet and set a compact scale ONCE per browser.
     (function autoDetectMobileScale(){
       try{
-        if(localStorage.getItem('caowei_autoScaleApplied') === '1') return;
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-                      || (window.innerWidth <= 820 && 'ontouchstart' in window);
-        if(isMobile) setScale(0.55);
-        localStorage.setItem('caowei_autoScaleApplied', '1');
+                      || (window.innerWidth <= 920 && 'ontouchstart' in window);
+        if(_isMobileLandscape()){
+          setScale(0.88);
+        } else if(localStorage.getItem('caowei_autoScaleApplied') !== '1'){
+          if(isMobile) setScale(0.55);
+          localStorage.setItem('caowei_autoScaleApplied', '1');
+        }
       }catch(e){ console.warn('[game] ignored error:', e); }
     })();
     if(typeof updateSemiRandomUI === 'function') updateSemiRandomUI();
