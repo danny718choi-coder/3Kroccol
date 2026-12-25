@@ -776,34 +776,92 @@
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --dice-size: 52px;
-    --btn-size: 52px;
+    --dice-size: 82px;
+    --btn-size: 78px;
   }
   body {
-    padding-bottom: 8px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
   .game-wrapper, #game-board {
-    padding-right: 68px !important;
+    padding-right: 170px !important;
+    padding-left: 10px !important;
+    padding-top: 6px !important;
+    gap: 20px !important;
     box-sizing: border-box;
   }
   #round-bar {
-    --rb-box: 46px !important;
-    width: 60px !important;
+    --rb-box: 44px !important;
+    width: 72px !important;
     right: 4px !important;
-    top: 4px !important;
-    padding: 6px 4px !important;
-    max-height: 96vh !important;
+    top: 4px;
+    transform: none !important;
+    padding: 5px 4px !important;
+    max-height: calc(100vh - 8px) !important;
     overflow-y: auto !important;
     font-size: 10px !important;
+    touch-action: pan-y;
+    box-sizing: border-box !important;
   }
+  #round-bar .left-status-group {
+    gap: 8px !important;
+  }
+  #round-bar .left-status-group .box-col {
+    gap: 3px !important;
+    width: 100% !important;
+  }
+  #round-bar .left-status-group .auto-check,
   #round-bar .auto-check {
-    font-size: 9px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    font-size: 8.5px !important;
     gap: 2px !important;
+    line-height: 1.1 !important;
+    width: 100% !important;
   }
+  #round-bar .left-status-group .auto-check span,
+  #round-bar .auto-check span {
+    white-space: nowrap !important;
+  }
+  #round-bar .left-status-group .auto-check input,
   #round-bar .auto-check input {
-    width: 12px !important;
-    height: 12px !important;
+    width: 11px !important;
+    height: 11px !important;
+    margin: 0 !important;
+    flex: 0 0 11px !important;
+  }
+  #round-bar .left-status-group .turn-inner span {
+    font-size: 13px !important;
+  }
+  #round-bar .left-status-group .vp-middle #score-display {
+    font-size: 18px !important;
+    padding-bottom: 8px !important;
+  }
+  #round-bar .left-status-group .vp-label {
+    font-size: 7.5px !important;
+    bottom: 2px !important;
+  }
+  #round-bar .left-status-group .score-box {
+    grid-template-columns: 12px 1fr 12px !important;
+  }
+  #round-bar .left-status-group .score-box button {
+    font-size: 12px !important;
+    padding: 0 !important;
+  }
+  #round-bar .round-num {
+    font-size: 18px !important;
+  }
+  #round-bar .round-text {
+    font-size: 7.5px !important;
+    bottom: 3px !important;
+  }
+
+  .sg-chat-toggle {
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+    gap: 4px !important;
   }
   .rule-text {
     font-size: 12px !important;
@@ -819,12 +877,12 @@
     align-items: center !important;
     justify-content: flex-start !important;
     flex-wrap: nowrap !important;
-    gap: 8px !important;
+    gap: 14px !important;
     position: sticky;
     bottom: 0;
     z-index: 400;
     background: rgba(20, 24, 30, 0.96);
-    padding: 4px 70px 4px 8px !important;
+    padding: 10px 170px calc(10px + env(safe-area-inset-bottom, 0px)) 16px !important;
     border-top: 1px solid #445061;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -843,23 +901,35 @@
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 5px !important;
+    gap: 10px !important;
     align-items: center !important;
   }
   .strategist-section .strategist-piece {
-    width: 50px !important;
-    height: 50px !important;
+    width: 76px !important;
+    height: 76px !important;
     position: relative !important;
-    flex: 0 0 50px !important;
+    flex: 0 0 76px !important;
   }
   .strategist-section .strategist-piece .strat-outer-flip {
     width: 110px !important;
     height: 110px !important;
-    transform: scale(0.455) !important;
+    transform: scale(0.691) !important;
     transform-origin: top left !important;
   }
   .strategist-section .strategist-piece.flipped .strat-outer-flip {
-    transform: scale(0.455) rotateY(180deg) !important;
+    transform: scale(0.691) rotateY(180deg) !important;
+  }
+  .dice-section {
+    gap: 10px !important;
+    align-items: center !important;
+  }
+  .dice-section .dice-btn,
+  .dice-section button {
+    font-size: 26px !important;
+  }
+  .sg-chat-widget {
+    left: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   /* Compact Battle UI so banner + both sides + dice + buttons fit on one phone screen */
   .battle-panel {
@@ -1670,4 +1740,21 @@
   box-shadow: 0 0 18px rgba(255, 215, 0, 0.95) !important;
   transform: scale(1.04) !important;
   transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+/* ── Draggable Chat FAB & Right-Side #round-bar (v1.35) ── */
+.sg-chat-toggle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sg-chat-widget.is-dragging .sg-chat-toggle {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.55), 0 10px 26px rgba(0, 0, 0, 0.65);
+  cursor: grabbing;
+}
+#round-bar.is-dragging {
+  box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.6), 0 10px 24px rgba(0, 0, 0, 0.7);
+  opacity: 0.94;
 }

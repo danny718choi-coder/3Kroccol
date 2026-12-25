@@ -1610,16 +1610,22 @@ let scaleSupported=true;
 const fallenFactions=new Set();
 const SAVE_VERSION=1;
 
+function _isMobileLandscape(){
+  return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+}
+function _effectiveBaseScale(){
+  return _isMobileLandscape() ? BASE_SCALE * 0.72 : BASE_SCALE;
+}
 function setScale(v){
   displayScale = v;
-  currentScale = v * BASE_SCALE;
+  currentScale = v * _effectiveBaseScale();
   const gb=document.getElementById('game-board');
   if(scaleSupported){try{gb.style.zoom=currentScale;}catch(e){scaleSupported=false;applyFallbackScale(gb,currentScale);}}
   else{applyFallbackScale(gb,currentScale);}
-/* ★ The round-bar lives outside #game-board, so zoom it explicitly */
+/* ★ The round-bar lives outside #game-board, so zoom it explicitly (except mobile landscape, sized in CSS) */
   const rb = document.getElementById('round-bar');
   if(rb){
-    if(scaleSupported){ try{ rb.style.zoom = currentScale; }catch(e){ console.warn('[game] ignored error:', e); } }
+    if(scaleSupported){ try{ rb.style.zoom = _isMobileLandscape() ? 1 : currentScale; }catch(e){ console.warn('[game] ignored error:', e); } }
   }
   const disp=document.getElementById('scale-display');
   if(disp) disp.textContent=Math.round(v*100)+'%';
@@ -5522,7 +5528,7 @@ function ensureRoundBar(){
 
   /* ★ Match the current UI scale + size the bar to the map's height */
   if(scaleSupported && typeof currentScale === 'number' && currentScale > 0){
-    try{ _roundBarEl.style.zoom = currentScale; }catch(e){ console.warn('[game] ignored error:', e); }
+    try{ _roundBarEl.style.zoom = _isMobileLandscape() ? 1 : currentScale; }catch(e){ console.warn('[game] ignored error:', e); }
   }
   {
     const s = (typeof currentScale === 'number' && currentScale > 0) ? currentScale : 1;

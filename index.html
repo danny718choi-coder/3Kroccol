@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.35</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.36</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -1417,18 +1417,18 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --dice-size: 44px;
-    --btn-size: 44px;
+    --dice-size: 82px;
+    --btn-size: 78px;
   }
   body {
     padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   /* Reserve a slim right lane so #round-bar never collides with diplomacy or 擲4 */
   .game-wrapper, #game-board {
-    padding-right: 80px !important;
-    padding-left: 8px !important;
+    padding-right: 170px !important;
+    padding-left: 10px !important;
     padding-top: 6px !important;
-    gap: 28px !important;
+    gap: 20px !important;
     box-sizing: border-box;
   }
   #round-bar {
@@ -1498,10 +1498,7 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
     font-size: 7.5px !important;
     bottom: 3px !important;
   }
-  .sg-chat-widget {
-    left: 8px;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  }
+
   .sg-chat-toggle {
     padding: 5px 10px !important;
     font-size: 12px !important;
@@ -1521,12 +1518,12 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
     align-items: center !important;
     justify-content: flex-start !important;
     flex-wrap: nowrap !important;
-    gap: 8px !important;
+    gap: 14px !important;
     position: sticky;
     bottom: 0;
     z-index: 400;
     background: rgba(20, 24, 30, 0.96);
-    padding: 3px 80px calc(3px + env(safe-area-inset-bottom, 0px)) 6px !important;
+    padding: 10px 170px calc(10px + env(safe-area-inset-bottom, 0px)) 16px !important;
     border-top: 1px solid #445061;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -1545,23 +1542,35 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 5px !important;
+    gap: 10px !important;
     align-items: center !important;
   }
   .strategist-section .strategist-piece {
-    width: 42px !important;
-    height: 42px !important;
+    width: 76px !important;
+    height: 76px !important;
     position: relative !important;
-    flex: 0 0 42px !important;
+    flex: 0 0 76px !important;
   }
   .strategist-section .strategist-piece .strat-outer-flip {
     width: 110px !important;
     height: 110px !important;
-    transform: scale(0.382) !important;
+    transform: scale(0.691) !important;
     transform-origin: top left !important;
   }
   .strategist-section .strategist-piece.flipped .strat-outer-flip {
-    transform: scale(0.382) rotateY(180deg) !important;
+    transform: scale(0.691) rotateY(180deg) !important;
+  }
+  .dice-section {
+    gap: 10px !important;
+    align-items: center !important;
+  }
+  .dice-section .dice-btn,
+  .dice-section button {
+    font-size: 26px !important;
+  }
+  .sg-chat-widget {
+    left: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   /* Compact Battle UI so banner + both sides + dice + buttons fit on one phone screen */
   .battle-panel {
@@ -5211,7 +5220,7 @@ function _isMobileLandscape(){
   return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
 }
 function _effectiveBaseScale(){
-  return _isMobileLandscape() ? BASE_SCALE * 0.85 : BASE_SCALE;
+  return _isMobileLandscape() ? BASE_SCALE * 0.72 : BASE_SCALE;
 }
 function setScale(v){
   displayScale = v;
@@ -11520,7 +11529,7 @@ function attachChatGlobals() {
 
 /* ===== js/ai.js ===== */
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.35)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.36)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *
