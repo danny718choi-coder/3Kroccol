@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.38</title>
+<title>曹魏開國 - 遊戲追蹤器 v1.41</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -4908,6 +4908,9 @@ function aiTakeTurn(){
       const shouldAIDriveBattle = isBothAI || (activeBattleSide && modeConfig[activeBattleSide] === 'ai');
       if(shouldAIDriveBattle){
         aiStepBattleModal();
+      } else if(typeof window.__battleTryAIReroll === 'function'){
+        // Human is active striker, but let opposing AI side spend its own Rule 11 strategist reroll!
+        window.__battleTryAIReroll();
       }
       return; // ALWAYS pause outer turn loop while Battle UI is open
     }
@@ -8890,9 +8893,13 @@ document.addEventListener('click', function(e){
                      .map(s => s.textContent).join('');
     const faction = el.dataset.faction;
     orig.apply(this, arguments);
+    const nowFlipped = el.classList.contains('flipped') ? 1 : 0;
+    if (nowFlipped && typeof window.__onStrategistFlippedInBattle === 'function') {
+      window.__onStrategistFlippedInBattle(faction);
+    }
     bigLogEvent('strategist_flip', {
       name, faction,
-      nowFlipped: el.classList.contains('flipped') ? 1 : 0
+      nowFlipped
     });
   };
 })();
@@ -9985,13 +9992,19 @@ function _afterAllDiceRolled() {
   const atkOwner = _sideOwnerLabel(cfg.faction);
 
   _battle.step = 'reroll_or_confirm';
+  _battle.humanTouchedReroll = false;
   _battle.selectedDieIdx = null;
+  _battle.lastRerollInfo = null;
   if (strats.length > 0) {
     _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可點下方謀士／骰子重擲，或按「確認結果」`);
   } else {
     _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（共 ${hits} 點傷害）— 按「確認結果」繼續`);
   }
   renderBattleUI();
+  // Let opposing AI side check if it wants to spend a Rule 11 strategist reroll on a human roll
+  if (typeof window.scheduleAICheck === 'function') {
+    setTimeout(() => window.scheduleAICheck(), 700);
+  }
 }
 
 function selectBattleDieForReroll(idx) {
@@ -10017,8 +10030,10 @@ function useBattleStrategist(stratIdx) {
     found.el.classList.add('flipped');
   }
 
+  const dieIdx = _battle.selectedDieIdx;
+  const oldVal = _battle.dice[dieIdx];
   const newVal = Math.floor(Math.random() * 6) + 1;
-  _battle.dice[_battle.selectedDieIdx] = newVal;
+  _battle.dice[dieIdx] = newVal;
   _battle.selectedDieIdx = null;
 
   const strikerId = _battle.activeStrikerId;
@@ -10026,7 +10041,24 @@ function useBattleStrategist(stratIdx) {
   const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
   const hits = _battle.dice.filter((v) => v <= combat).length;
   const atkOwner = _sideOwnerLabel(cfg.faction);
-  _battle.banner = `${atkOwner}：${found.name}重擲結果為 ${newVal} → 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
+  _battle.lastRerollInfo = { dieIdx, oldVal, newVal, strategist: found.name };
+  _battle.banner = `${atkOwner}：${found.name}重擲（${oldVal}→${newVal}）→ 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
+  if (typeof window.showToast === 'function') {
+    window.showToast(`${found.name}重擲：${oldVal} → ${newVal}（${hits} 點傷害）`);
+  }
+  if (typeof window.bigLogEvent === 'function') {
+    window.bigLogEvent('battle_reroll', {
+      strategist: found.name,
+      strategistFaction: found.faction,
+      strikerId,
+      slotIdx: dieIdx,
+      oldVal,
+      newVal,
+      combat,
+      hits,
+      all: _battle.dice.slice()
+    });
+  }
   renderBattleUI();
 }
 
@@ -10273,7 +10305,10 @@ function renderBattleUI() {
       const combat = troopState[_battle.activeStrikerId].combat || cfg.combat;
       const diceHtml = _battle.dice.map((val, i) => {
         const hit = val !== null && val <= combat;
-        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}" onclick="rerollBattleMiniDie(${i})" title="點此重擲此骰（搭配謀士翻面）">${_buildDotDieHTML(val)}</button>`;
+        const rr = _battle.lastRerollInfo && _battle.lastRerollInfo.dieIdx === i ? _battle.lastRerollInfo : null;
+        const rrStyle = rr ? ' style="box-shadow:0 0 0 3px #f59e0b,0 0 14px rgba(245,158,11,0.75);"' : '';
+        const rrTitle = rr ? `已由${rr.strategist}重擲（${rr.oldVal}→${rr.newVal}）` : '點此重擲此骰（搭配謀士翻面）';
+        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}" onclick="rerollBattleMiniDie(${i})"${rrStyle} title="${rrTitle}">${_buildDotDieHTML(val)}</button>`;
       }).join('');
       diceArea.innerHTML = `<div class="battle-dice-readout">${diceHtml}</div><button class="battle-action-btn primary" onclick="confirmBattleDice()">確認結果</button>`;
     } else if ((_battle.step === 'assign_damage' || _battle.step === 'damage_flash') && _battle.dice.length > 0 && _battle.activeStrikerId) {
@@ -10454,8 +10489,19 @@ function attachBattleGlobals() {
     useBattleStrategist(chosenStrat.idx);
     return true;
   };
+  window.__onStrategistFlippedInBattle = function (faction) {
+    if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+    const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const stratSide = _sideOwnerLabel(faction) === '曹操方' ? 'cao' : 'anti';
+    if (mc[stratSide] === 'human') {
+      _battle.humanTouchedReroll = true;
+    }
+  };
   window.__shouldPauseForHumanBattleReroll = function () {
     if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    // If the human already flipped a strategist on this roll (even their last one!),
+    // NEVER auto-click 確認結果 — let the human finish clicking the dice & confirm manually.
+    if (_battle.humanTouchedReroll) return true;
     const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
     const strikerId = _battle.activeStrikerId;
     const { troopConfig, troopState } = window.__gameRef;
@@ -11551,7 +11597,7 @@ function attachChatGlobals() {
 
 /* ===== js/ai.js ===== */
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.38)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.41)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *
@@ -11935,7 +11981,70 @@ function evaluateBoardState(simState) {
     score += sign * cnt * 5.5;
   }
 
+  // 7. Coordinated 2-turn follow-up threat bonus (rewards softening ONLY when another stack can reach & finish)
+  const provUnits = {};
+  for (const id in simState.troopState) {
+    const s = simState.troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || !s || s.hp <= 0 || !s.location || !s.location.startsWith('region-')) continue;
+    const uSide = _factionSide(cfg.faction, simState.diplo);
+    if (uSide === 'neutral') continue;
+    if (!provUnits[s.location]) provUnits[s.location] = { cao: [], anti: [] };
+    provUnits[s.location][uSide].push({ id, faction: cfg.faction, hp: s.hp, maxHp: s.maxHp || cfg.maxHp || s.hp, combat: s.combat || cfg.combat });
+  }
+  for (const [provId, sides] of Object.entries(provUnits)) {
+    const resVal = PROVINCE_RESOURCES[provId] || 1;
+    for (const defSide of ['cao', 'anti']) {
+      const defs = sides[defSide];
+      if (!defs || defs.length === 0) continue;
+      const oppSide = defSide === 'cao' ? 'anti' : 'cao';
+      if (sides[oppSide] && sides[oppSide].length > 0) continue; // already contested
+      const wounded = defs.some((u) => u.hp < u.maxHp);
+      if (!wounded) continue;
+      const defHp = defs.reduce((sum, u) => sum + u.hp, 0);
+      const defPwr = defs.reduce((sum, u) => sum + u.hp * u.combat, 0);
+      const followUp = _countFollowUpStacks(provId, oppSide, simState.troopState, simState.diplo, simState.emperorReady);
+      if (followUp.count <= 0) continue;
+      const killReady = (followUp.maxPower >= defPwr * 0.75 || followUp.maxHp >= defHp) && defHp <= 3;
+      const bonus = killReady ? (7 + resVal * 3) : (followUp.maxPower >= defPwr * 0.55 ? (3 + resVal * 1.5) : 0);
+      if (bonus > 0) {
+        score += (oppSide === 'cao' ? bonus : -bonus);
+      }
+    }
+  }
+
   return score;
+}
+
+/**
+ * Counts distinct friendly stacks (province+faction) that can legally reach `provId` for a follow-up strike.
+ */
+function _countFollowUpStacks(provId, atkSide, troopState, diplo, emperorReady) {
+  const stacks = {};
+  for (const id in troopState) {
+    const s = troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || !s || s.hp <= 0 || !s.location || !s.location.startsWith('region-')) continue;
+    if (s.location === provId) continue;
+    if (_factionSide(cfg.faction, diplo) !== atkSide) continue;
+    const isAllied = cfg.faction !== 'caocao' && diplo[cfg.faction]?.col === 'liancao';
+    if (isAllied && !emperorReady) continue;
+    const key = `${s.location}|${cfg.faction}`;
+    if (!stacks[key]) stacks[key] = { prov: s.location, faction: cfg.faction, power: 0, hp: 0 };
+    const c = s.combat || cfg.combat;
+    stacks[key].power += s.hp * c;
+    stacks[key].hp += s.hp;
+  }
+  let count = 0, maxPower = 0, maxHp = 0;
+  for (const st of Object.values(stacks)) {
+    const reach = _getReachableProvinces(st.prov, st.faction, troopState, diplo);
+    if (reach.includes(provId)) {
+      count++;
+      if (st.power > maxPower) maxPower = st.power;
+      if (st.hp > maxHp) maxHp = st.hp;
+    }
+  }
+  return { count, maxPower, maxHp };
 }
 
 function _strictAlignment(faction, diplo) {
@@ -12084,6 +12193,11 @@ function generateLegalActions(simState, side) {
           // Keep meaningful attrition raids (e.g. >= 25% chance to deal >= 2 dmg forcing heal!)
           // Only prune hopeless attacks that neither win nor disrupt tempo.
           if (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16) continue;
+          const followUp = (ev.atkWinRate < ev.defWinRate && ev.probDefDmg2Plus >= 0.25)
+            ? _countFollowUpStacks(dst, side, troopState, diplo, simState.emperorReady)
+            : { count: 0 };
+          // Only count follow-up if a DIFFERENT stack (not the raiding faction+province) can reach dst
+          const hasOtherFollowUp = followUp.count >= 2;
           actions.push({
             type: 'attack',
             faction: stack.faction,
@@ -12092,7 +12206,8 @@ function generateLegalActions(simState, side) {
             troopIds: [...groupIds],
             defIds,
             ev,
-            label: `出征 ${stack.prov} → ${dst}（勝率 ${Math.round(ev.atkWinRate * 100)}%／重創率 ${Math.round(ev.probDefDmg2Plus * 100)}%）`
+            followUpReady: hasOtherFollowUp,
+            label: `出征 ${stack.prov} → ${dst}（勝率 ${Math.round(ev.atkWinRate * 100)}%／重創率 ${Math.round(ev.probDefDmg2Plus * 100)}%${hasOtherFollowUp ? '／可接應補刀' : ''}）`
           });
         } else if (PROVINCE_RESOURCES[dst] > 0 && dstCtrl === null) {
           // Capture truly empty VP province (do not enter neutral-held provinces)!
