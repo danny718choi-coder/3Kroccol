@@ -776,8 +776,8 @@
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
 @media (max-height: 520px) and (orientation: landscape) {
   :root {
-    --dice-size: 68px;
-    --btn-size: 64px;
+    --dice-size: 106px;
+    --btn-size: 102px;
   }
   body {
     padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
@@ -787,7 +787,9 @@
     padding-right: 10px !important;
     padding-left: 10px !important;
     padding-top: 4px !important;
-    gap: 18px !important;
+    gap: 14px !important;
+    width: fit-content !important;
+    margin: 0 auto !important;
     box-sizing: border-box;
   }
   #round-bar {
@@ -901,35 +903,35 @@
   .strategist-row {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 8px !important;
+    gap: 12px !important;
     align-items: center !important;
   }
   .strategist-section .strategist-piece {
-    width: 64px !important;
-    height: 64px !important;
+    width: 96px !important;
+    height: 96px !important;
     position: relative !important;
-    flex: 0 0 64px !important;
+    flex: 0 0 96px !important;
   }
   .strategist-section .strategist-piece .strat-outer-flip {
     width: 110px !important;
     height: 110px !important;
-    transform: scale(0.582) !important;
+    transform: scale(0.873) !important;
     transform-origin: top left !important;
   }
   .strategist-section .strategist-piece.flipped .strat-outer-flip {
-    transform: scale(0.582) rotateY(180deg) !important;
+    transform: scale(0.873) rotateY(180deg) !important;
   }
   .dice-section {
     display: flex !important;
     flex-wrap: nowrap !important;
     flex: 0 0 auto !important;
-    gap: 8px !important;
+    gap: 12px !important;
     align-items: center !important;
     justify-content: flex-start !important;
   }
   .dice-section .dice-btn,
   .dice-section button {
-    font-size: 20px !important;
+    font-size: 28px !important;
   }
   .sg-chat-widget {
     left: 8px;

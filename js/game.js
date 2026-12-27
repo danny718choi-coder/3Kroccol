@@ -1614,7 +1614,11 @@ function _isMobileLandscape(){
   return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
 }
 function _effectiveBaseScale(){
-  return _isMobileLandscape() ? BASE_SCALE * 0.66 : BASE_SCALE;
+  if(!_isMobileLandscape()) return BASE_SCALE;
+  // Fit full 950px map + bottom bar inside phone landscape height (~390px)
+  const targetMapH = Math.max(240, window.innerHeight - 62);
+  const fitScale = targetMapH / 950;
+  return Math.max(0.28, Math.min(BASE_SCALE * 0.56, fitScale));
 }
 function setScale(v){
   displayScale = v;
@@ -5766,7 +5770,7 @@ function bootGame(){
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
                       || (window.innerWidth <= 920 && 'ontouchstart' in window);
         if(_isMobileLandscape()){
-          setScale(0.88);
+          setScale(1.0);
         } else if(localStorage.getItem('caowei_autoScaleApplied') !== '1'){
           if(isMobile) setScale(0.55);
           localStorage.setItem('caowei_autoScaleApplied', '1');
@@ -5905,3 +5909,12 @@ if (typeof updateAIStatusBar === 'function') window.updateAIStatusBar = updateAI
 if (typeof advanceRoundState === 'function') window.advanceRoundState = advanceRoundState;
 if (typeof scheduleAICheck === 'function') window.scheduleAICheck = scheduleAICheck;
 window.__gameRef = { get troopConfig(){ return troopConfig; }, get troopState(){ return troopState; }, get modeConfig(){ return modeConfig; }, get FC(){ return FC; }, get VALID_PROVINCE_ID_SET(){ return VALID_PROVINCE_ID_SET; } };
+
+let _lastMobLand = null;
+window.addEventListener('resize', () => {
+  const nowMobLand = _isMobileLandscape();
+  if (_lastMobLand !== nowMobLand) {
+    _lastMobLand = nowMobLand;
+    if (typeof setScale === 'function') setScale(displayScale || 1.0);
+  }
+});
