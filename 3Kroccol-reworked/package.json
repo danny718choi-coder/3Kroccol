@@ -1,0 +1,12 @@
+{
+  "name": "3kroccol-reworked",
+  "version": "2.4.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/run-tests.mjs",
+    "test:modes": "python3 tests/smoke_4modes.py",
+    "release:check": "node build.mjs && node tests/run-tests.mjs && python3 tests/smoke_4modes.py"
+  }
+}
