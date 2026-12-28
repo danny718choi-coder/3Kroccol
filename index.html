@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.41</title>
+<title>曹魏開國 - 遊戲追蹤器 v2.4.1</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -418,15 +418,8 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 }
 /* ★ Corner dot — makes rotation AND flip visibly obvious (dot travels corners) */
 .ri-rot-layer::before{
-  content:'';
-  position:absolute;
-  top:8px; right:8px;
-  width:14px; height:14px;
-  background:rgba(255,255,255,.78);
-  border-radius:50%;
-  box-shadow:0 0 4px rgba(0,0,0,.55);
-  pointer-events:none;
-  z-index:5;
+  content:none;
+  display:none;
 }
 /* ★ Semantic colour from the widget class (front face default) */
 #round-indicator.anti-cao .ri-rot-layer{
@@ -2406,6 +2399,105 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   opacity: 0.94;
 }
 
+/* v2.3: AI ~1s selection highlight pulse & AI dice reroll tumble */
+@keyframes aiPreselectPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.95), 0 0 14px rgba(251, 191, 36, 0.7); transform: scale(1); }
+  50%  { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.35), 0 0 22px rgba(251, 191, 36, 0.9); transform: scale(1.06); }
+  100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.95), 0 0 14px rgba(251, 191, 36, 0.7); transform: scale(1); }
+}
+.ai-preselect-pulse {
+  animation: aiPreselectPulse 0.48s ease-in-out infinite !important;
+  outline: 3px solid #fbbf24 !important;
+  outline-offset: 2px;
+  z-index: 90 !important;
+}
+@keyframes battleDieRerollSpin {
+  0%   { transform: rotate(0deg) scale(1); filter: brightness(1); }
+  25%  { transform: rotate(-18deg) scale(1.12); filter: brightness(1.35); }
+  50%  { transform: rotate(18deg) scale(0.95); filter: brightness(1.15); }
+  75%  { transform: rotate(-12deg) scale(1.10); filter: brightness(1.35); }
+  100% { transform: rotate(0deg) scale(1); filter: brightness(1); }
+}
+.battle-die-big.is-rerolling {
+  animation: battleDieRerollSpin 0.35s linear infinite !important;
+  box-shadow: 0 0 0 3px #f59e0b, 0 0 18px rgba(245, 158, 11, 0.9) !important;
+}
+.battle-piece-slot.is-ai-eligible { pointer-events: none; opacity: 0.92; }
+
+/* v2.4: Chat AI tickbox, advisor button, semi-transparent pop-up bubble */
+.sg-ai-chat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+  cursor: pointer;
+  margin-left: auto;
+  margin-right: 8px;
+  user-select: none;
+  white-space: nowrap;
+}
+.sg-ai-chat-toggle input[type="checkbox"] {
+  accent-color: #f59e0b;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  cursor: pointer;
+}
+.sg-advisor-btn {
+  background: rgba(245, 158, 11, 0.2) !important;
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  color: #fde68a !important;
+  font-weight: 600;
+}
+.sg-advisor-btn:hover {
+  background: rgba(245, 158, 11, 0.35) !important;
+}
+.sg-ai-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  min-width: 180px;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+  z-index: 950;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.sg-ai-bubble.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.sg-ai-bubble.is-cao { border-color: rgba(96, 165, 250, 0.7); }
+.sg-ai-bubble.is-anti { border-color: rgba(248, 113, 113, 0.7); }
+.sg-ai-bubble.is-advisor { border-color: rgba(251, 191, 36, 0.8); }
+.sg-ai-bubble-sender {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  letter-spacing: 0.02em;
+}
+.sg-ai-bubble.is-cao .sg-ai-bubble-sender { color: #93c5fd; }
+.sg-ai-bubble.is-anti .sg-ai-bubble-sender { color: #fca5a5; }
+.sg-ai-bubble-text {
+  color: #f1f5f9;
+  word-break: break-word;
+}
+
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -3771,6 +3863,88 @@ window.__modeConfig = modeConfig;
 let aiRunning = false;
 let aiPaused = false;
 let aiAwaitingAdvance = false;     // ★ ADD THIS
+let aiLastActionText = '';
+let _aiAttackPendingAdvance = false;
+
+const _ZH_FACTION = { caocao:'曹操', liubei:'劉備', liubiao:'劉表', zhangxiu:'張繡', yuanshu:'袁術', zhangyang:'張揚', lvbu:'呂布' };
+const _ZH_SLOT = { liancao:'聯曹', zhongli:'中立', fancao:'反曹' };
+const _ZH_PROV = {
+  'region-qiao':'譙','region-chenliu':'陳留','region-runan':'汝南','region-jiyin':'濟陰',
+  'region-yingchuan':'潁川','region-pei':'沛','region-xiangyang':'襄陽','region-anfeng':'安豐',
+  'region-nanyang':'南陽','region-huainan':'淮南','region-henei':'河內','region-xiapi':'下邳',
+  'region-langya':'琅邪','region-dongjun':'東郡','region-shouchun':'壽春'
+};
+function _zhTroop(id){ return (typeof troopConfig !== 'undefined' && troopConfig[id] && troopConfig[id].name) ? troopConfig[id].name : id; }
+function _zhProv(id){ return _ZH_PROV[id] || id; }
+function _zhText(s){
+  if(!s) return '';
+  let out = String(s);
+  Object.entries(_ZH_PROV).forEach(([k,v]) => { out = out.replaceAll(k, v); });
+  Object.entries(_ZH_FACTION).forEach(([k,v]) => { out = out.replace(new RegExp('\\b'+k+'\\b','g'), v); });
+  Object.entries(_ZH_SLOT).forEach(([k,v]) => { out = out.replace(new RegExp('\\b'+k+'\\b','g'), v); });
+  if(typeof troopConfig !== 'undefined'){
+    Object.keys(troopConfig).forEach(id => {
+      const nm = troopConfig[id] && troopConfig[id].name;
+      if(nm) out = out.replace(new RegExp('\\b'+id+'\\b','g'), nm);
+    });
+  }
+  return out;
+}
+window.__zhText = _zhText;
+function aiFormatActionSummary(action){
+  if(!action) return '';
+  if(action.label) return _zhText(action.label);
+  if(action.type === 'diplo') return `拉攏 ${_ZH_FACTION[action.faction]||action.faction} 至 ${_ZH_SLOT[action.to]||action.to}`;
+  if(action.type === 'heal') return `徵召 ${_zhTroop(action.troopId)}`;
+  if(action.type === 'deploy') return `部署 ${_zhTroop(action.troopId)} 至 ${_zhProv(action.target)}`;
+  if(action.type === 'move') return `調動 ${(action.troopIds||[]).map(_zhTroop).join('／')} 至 ${_zhProv(action.to)}`;
+  if(action.type === 'attack') return `進攻 ${_zhProv(action.to)}（${(action.troopIds||[]).map(_zhTroop).join('／')}）`;
+  return action.type;
+}
+
+function aiHighlightActionTargets(action, durationMs, cb){
+  const els = [];
+  if(action.type === 'diplo'){
+    const piece = document.querySelector('.chess-piece.piece-' + action.faction + ':not(.kc-chess-clone)');
+    if(piece) els.push(piece);
+    const destId = action.to === 'liancao' ? 'content-liancao' : (action.to === 'zhongli' ? 'content-zhongli' : 'content-fancao');
+    const destEl = document.getElementById(destId);
+    if(destEl) els.push(destEl);
+  } else if(action.type === 'heal'){
+    const w = document.getElementById('tw-' + action.troopId);
+    if(w) els.push(w);
+  } else if(action.type === 'deploy'){
+    const w = document.getElementById('tw-' + action.troopId);
+    const p = document.getElementById(action.target);
+    if(w) els.push(w);
+    if(p) els.push(p);
+  } else if(action.type === 'move' || action.type === 'attack'){
+    for(const id of (action.troopIds || [])){
+      const w = document.getElementById('tw-' + id);
+      if(w) els.push(w);
+    }
+    const p = document.getElementById(action.to);
+    if(p) els.push(p);
+  }
+  els.forEach(el => el.classList.add('ai-preselect-pulse'));
+  setTimeout(() => {
+    els.forEach(el => el.classList.remove('ai-preselect-pulse'));
+    cb();
+  }, durationMs);
+}
+
+window.__onBattleClosedFromAI = function(){
+  if(_aiAttackPendingAdvance || aiAwaitingAdvance){
+    _aiAttackPendingAdvance = false;
+    aiAwaitingAdvance = false;
+    if(typeof gameOver !== 'undefined' && gameOver) return true;
+    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return true;
+    advanceRoundState(false);
+    return true;
+  }
+  return false;
+};
+
 
 function hasAnyAI(){
   return modeConfig.cao === 'ai' || modeConfig.anti === 'ai';
@@ -3816,7 +3990,8 @@ function updateAIStatusBar(){
       : `AI 思考中（${sideLabel}）…`;
   } else {
     bar.classList.add('is-human-turn');
-    if(textEl) textEl.textContent = `輪到你操作（${sideLabel}）`;
+    const lastSuffix = aiLastActionText ? ` · 上一步 AI：${aiLastActionText}` : '';
+    if(textEl) textEl.textContent = `輪到你操作（${sideLabel}）${lastSuffix}`;
   }
 
   if(pauseBtn){
@@ -3909,6 +4084,7 @@ function startModeGame(){
 
 function scheduleAICheck(){ setTimeout(maybeRunAI, 60); }
 window.scheduleAICheck = scheduleAICheck;
+window.__sideOfPlayerTurn = sideOfPlayerTurn;
 
 function sideOfPlayerTurn(){
   // stateSequence[idx].color is the "first-player" coloring for this index.
@@ -4165,10 +4341,10 @@ function maybeRunAI(){
   if(aiPaused) return;
   if(!gameStarted || gameOver) return;
   if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
-  if(aiAwaitingAdvance) return;              // ★ NEW — one action per round
   const kcOpen = typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen();
   const bmEl = document.getElementById('battle-modal');
   const bmOpen = !!(bmEl && bmEl.style.display !== 'none');
+  if(aiAwaitingAdvance && !kcOpen && !bmOpen) return;  // ★ Allow AI to drive open Battle/KangCao UI!
   const side = sideOfPlayerTurn();
   if(modeConfig[side] !== 'ai' && !(hasAnyAI() && (kcOpen || bmOpen))) return;
   aiRunning = true;
@@ -4587,33 +4763,40 @@ function pickAIActionForSide(side){
       if(ctrl !== null && aiFactionSide(ctrl) === side
          && aiProvinceIsSafe(dest, troopConfig[id].faction)) continue;
 
-      // ★ gather EVERY friendly troop that can reach dest
-      const group = [];
+      // ★ Group ONLY by SAME faction + SAME origin province, max 2 troops per attack
+      const byOriginFaction = new Map();
       for(const oid in troopState){
         const ost = troopState[oid];
         if(!ost || !ost.location || !ost.location.startsWith('region-')) continue;
         if(ost.hp <= 1) continue;
-        if(aiFactionSide(troopConfig[oid].faction) !== side) continue;
-        const r = computeReachableProvinces(ost.location, troopConfig[oid].faction);
-        if(r.has(dest)) group.push(oid);
+        const oFac = troopConfig[oid].faction;
+        if(aiFactionSide(oFac) !== side) continue;
+        const r = computeReachableProvinces(ost.location, oFac);
+        if(!r.has(dest)) continue;
+        const key = oFac + '|' + ost.location;
+        if(!byOriginFaction.has(key)) byOriginFaction.set(key, []);
+        byOriginFaction.get(key).push(oid);
       }
-      if(group.length === 0) continue;
+      for(const [, ids] of byOriginFaction){
+        ids.sort((a, b) => ((troopState[b].hp * (troopConfig[b].combat || 2)) - (troopState[a].hp * (troopConfig[a].combat || 2))));
+        const group = ids.slice(0, 2);
+        if(group.length === 0) continue;
+        const result = aiWouldWinBattleGroup(group, dest);
+        if(!result || !result.win) continue;
 
-      const result = aiWouldWinBattleGroup(group, dest);
-      if(!result || !result.win) continue;
-
-      const frontierBonus = frontier.has(dest) ? 3 : 0;
-      const vpBonus = (PROVINCE_RESOURCES[dest] || 0) * 2.5;
-      const score = (result.ourRemain || 0)
-                  + (result.margin || 0) * 0.5
-                  + frontierBonus + vpBonus
-                  + Math.random() * 0.5;
-      attackOptions.push({
-        troopIds: group, provinceId: dest,
-        margin: result.margin || 0,
-        ourRemain: result.ourRemain || 0,
-        score
-      });
+        const frontierBonus = frontier.has(dest) ? 3 : 0;
+        const vpBonus = (PROVINCE_RESOURCES[dest] || 0) * 2.5;
+        const score = (result.ourRemain || 0)
+                    + (result.margin || 0) * 0.5
+                    + frontierBonus + vpBonus
+                    + Math.random() * 0.5;
+        attackOptions.push({
+          troopIds: group, provinceId: dest,
+          margin: result.margin || 0,
+          ourRemain: result.ourRemain || 0,
+          score
+        });
+      }
     }
   }  
 if(attackOptions.length > 0){
@@ -4855,7 +5038,7 @@ function aiStepBattleModal(){
   if(closeBtn && closeBtn.style.display !== 'none') return aiVisualClick(closeBtn, 750);
 
   // 2. Pick striker (glowing eligible piece)
-  const striker = modal.querySelector('.battle-piece-slot.is-eligible .battle-piece-stage');
+  const striker = modal.querySelector('.battle-piece-slot.is-ai-eligible .battle-piece-stage, .battle-piece-slot.is-eligible .battle-piece-stage');
   if(striker) return aiVisualClick(striker, 650);
 
   // 3a. Before clicking 確認結果, let AI smartly spend a Rule 11 strategist reroll if valuable
@@ -4943,6 +5126,18 @@ function aiTakeTurn(){
 /* ── Execute action chosen by multi-ply lookahead AI (js/ai.js, v1.18) ── */
 function aiExecuteLookaheadAction(action){
   if(!action || action.type === 'pass') return false;
+  cancelAutoAdvance();
+  aiLastActionText = aiFormatActionSummary(action);
+  if(typeof window.__aiChatSpeak === 'function'){
+    const _side = sideOfPlayerTurn();
+    const _quips = action.type === 'attack'
+      ? [`出兵！${aiLastActionText}`, `趁虛而入：${aiLastActionText}`]
+      : (action.type === 'diplo'
+        ? [`謀略拉攏：${aiLastActionText}`, `合縱連橫：${aiLastActionText}`]
+        : [`${aiLastActionText}`]);
+    const _msg = _quips[Math.floor(Math.random() * _quips.length)];
+    window.__aiChatSpeak(_side, _msg);
+  }
   if(action.type === 'diplo'){
     const piece = document.querySelector('.chess-piece.piece-' + action.faction + ':not(.kc-chess-clone)');
     const srcContent = piece?.parentElement?.closest('.diplo-content');
@@ -4957,11 +5152,13 @@ function aiExecuteLookaheadAction(action){
       bigLogEvent('diplo_move', { faction: action.faction, from: fromArea, to: destId, side: sideOfPlayerTurn() });
     }
     if(typeof scheduleAutoSave === 'function') scheduleAutoSave();
+    cancelAutoAdvance();
     advanceRoundState();
     return true;
   }
   if(action.type === 'heal'){
     changeTroopHp(action.troopId, 1, { stopPropagation() {} });
+    cancelAutoAdvance(); // prevent changeTroopHp's 800ms timer from double-advancing & skipping human turn
     advanceRoundState();
     return true;
   }
@@ -4970,43 +5167,95 @@ function aiExecuteLookaheadAction(action){
     const p = document.getElementById(action.target);
     if(!w || !p) return false;
     dropTroopOnProvince(w, p, true);
+    cancelAutoAdvance(); // prevent dropTroopOnProvince's 800ms timer from double-advancing
     advanceRoundState();
     return true;
   }
   if(action.type === 'move' || action.type === 'attack'){
     const dst = document.getElementById(action.to);
     if(!dst || !Array.isArray(action.troopIds) || action.troopIds.length === 0) return false;
-    for(const id of action.troopIds){
+    const f0 = troopConfig[action.troopIds[0]];
+    const s0 = troopState[action.troopIds[0]];
+    const legalIds = (f0 && s0)
+      ? action.troopIds.filter(id => troopConfig[id] && troopState[id]
+          && troopConfig[id].faction === f0.faction
+          && troopState[id].location === s0.location).slice(0, 2)
+      : action.troopIds.slice(0, 1);
+    for(const id of legalIds){
       const w = document.getElementById('tw-' + id);
       if(w) dropTroopOnProvince(w, dst, true);
     }
+    cancelAutoAdvance(); // NEVER let auto-advance skip human turn or kill an open battle!
     if(action.type === 'move'){
       advanceRoundState();
-    } else if(action.type === 'attack' && pendingBattle && modeConfig.cao === 'ai' && modeConfig.anti === 'ai' && typeof window.openBattleUI === 'function'){
-      window.openBattleUI(pendingBattle);
+    } else if(action.type === 'attack'){
+      // CRITICAL: prevent AI from attacking multiple times on the same turn!
+      aiAwaitingAdvance = true;
+      _aiAttackPendingAdvance = true;
+      if(pendingBattle && typeof window.openBattleUI === 'function'){
+        const bm = document.getElementById('battle-modal');
+        if(!bm || bm.style.display === 'none'){
+          window.openBattleUI(pendingBattle);
+        }
+      } else {
+        // No pending battle was created (e.g. unoccupied province capture) -> advance once cleanly
+        _aiAttackPendingAdvance = false;
+        aiAwaitingAdvance = false;
+        advanceRoundState();
+      }
     }
     return true;
   }
   return false;
 }
 
-  // ── 0d. Multi-ply Alpha-Beta Lookahead AI (js/ai.js, v1.18)
-  if(window.__aiEngine && typeof window.__aiEngine.searchBestAction === 'function'){
+  if(aiAwaitingAdvance) return;
+
+  // ── 0d. Multi-ply Alpha-Beta Lookahead AI (js/ai.js, v2.3: 8s / depth 5 / beam 14 + risk-aware)
+  if(window._aiSkipLookaheadOnce){
+    window._aiSkipLookaheadOnce = false;
+  } else if(window.__aiEngine && typeof window.__aiEngine.searchBestAction === 'function'){
+    if(window._aiThinking) return;
     const sim = window.__aiEngine.buildSimStateFromDOM();
     if(sim){
       const side = sideOfPlayerTurn();
-      const res = window.__aiEngine.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 7, timeBudgetMs: 1200 });
-      console.log('[ai-lookahead]', side, res.reasoning);
       const statusEl = document.getElementById('ai-status-text');
-      if(statusEl) statusEl.textContent = (side === 'cao' ? '曹操 AI：' : '反曹 AI：') + res.reasoning;
-      if(res.bestAction && res.bestAction.type !== 'pass'){
-        if(aiExecuteLookaheadAction(res.bestAction)){
-          scheduleAICheck();
-          return;
+      if(statusEl) statusEl.textContent = (side === 'cao' ? '曹操 AI：' : '反曹 AI：') + '深度思考中…（最多 8 秒）';
+      window._aiThinking = true;
+      setTimeout(() => {
+        try {
+          if(!gameStarted || gameOver || aiPaused) return;
+          if(modeConfig[sideOfPlayerTurn()] !== 'ai' || sideOfPlayerTurn() !== side) return;
+          const res = window.__aiEngine.searchBestAction(sim, side, { maxDepth: 5, beamWidth: 14, timeBudgetMs: 8000 });
+          console.log('[ai-lookahead]', side, res.reasoning);
+          if(statusEl) statusEl.textContent = (side === 'cao' ? '曹操 AI：' : '反曹 AI：') + res.reasoning;
+          if(res.bestAction && res.bestAction.type !== 'pass'){
+            aiLastActionText = aiFormatActionSummary(res.bestAction);
+            const _chosen = res.bestAction;
+            _aiClickInFlight = true;
+            aiHighlightActionTargets(_chosen, 950, () => {
+              _aiClickInFlight = false;
+              if(!gameStarted || gameOver || aiPaused) return;
+              if(modeConfig[sideOfPlayerTurn()] !== 'ai' || sideOfPlayerTurn() !== side) return;
+              if(aiExecuteLookaheadAction(_chosen)){
+                scheduleAICheck();
+              } else {
+                window._aiSkipLookaheadOnce = true;
+                setTimeout(() => { if(gameStarted && !gameOver && !aiPaused) aiTakeTurn(); }, 10);
+              }
+            });
+            return;
+          } else if(typeof bigLogEvent === 'function'){
+            bigLogEvent('ai_pass', { side, reason: res.reasoning || 'no_better_action' });
+          }
+          // If lookahead returned pass or unexecutable action, fall through cleanly once
+          window._aiSkipLookaheadOnce = true;
+          setTimeout(() => { if(gameStarted && !gameOver && !aiPaused) aiTakeTurn(); }, 10);
+        } finally {
+          window._aiThinking = false;
         }
-      } else if(typeof bigLogEvent === 'function'){
-        bigLogEvent('ai_pass', { side, reason: res.reasoning || 'no_better_action' });
-      }
+      }, 25);
+      return;
     }
   }
 
@@ -5184,10 +5433,19 @@ if(act.type === 'move'){
       advanceRoundState();
       return;
     }
+    // Enforce rule: max 2 troops, SAME faction, SAME origin province
+    const firstId = act.troopIds[0];
+    const firstCfg = troopConfig[firstId];
+    const firstSt = troopState[firstId];
+    const legalIds = (firstCfg && firstSt)
+      ? act.troopIds.filter(tid => troopConfig[tid] && troopState[tid]
+          && troopConfig[tid].faction === firstCfg.faction
+          && troopState[tid].location === firstSt.location).slice(0, 2)
+      : act.troopIds.slice(0, 1);
     cancelAutoAdvance();                        // collapse all moves into ONE turn-action
     pushUndoSnapshot('協同出征');
     aiAwaitingAdvance = true;
-    for(const tid of act.troopIds){
+    for(const tid of legalIds){
       const w = document.getElementById('tw-' + tid);
       if(!w) continue;
       if(w.parentElement === p) continue;
@@ -5930,16 +6188,22 @@ let currentRound=1;let stateIndex=0;
 
 let autoAdvanceTimer = null;
 function scheduleAutoAdvance(){
-  if(!gameStarted) return;   // no auto-advance before game start
+  if(!gameStarted || gameOver) return;   // no auto-advance before game start / after game over
+  if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return; // 抗曹判定 NEVER advances turn!
   if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
   autoAdvanceTimer = setTimeout(()=>{
     autoAdvanceTimer = null;
+    // Never auto-advance while a battle, 抗曹判定, or pending 抗曹 roll is active!
+    if(gameOver) return;
+    if(typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
+    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return;
     advanceRoundState(true);
   }, 800);
 }
 function cancelAutoAdvance(){
   if(autoAdvanceTimer){ clearTimeout(autoAdvanceTimer); autoAdvanceTimer = null; }
 }
+window.cancelAutoAdvance = cancelAutoAdvance;
 let gameOver = false;
 /* ==== Debug coordinate readout ==== */
 let coordDebugEnabled = false;
@@ -6025,7 +6289,14 @@ document.addEventListener('mousemove', function(e){
 
 function advanceRoundState(fromAuto){
   if(gameOver) return;
+  if(fromAuto){
+    if(typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
+    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return;
+
+  }
+  cancelAutoAdvance();                        // ensure no lingering timer double-advances!
   aiAwaitingAdvance = false;                  // ★ NEW — AI may fire again
+  _aiAttackPendingAdvance = false;
   if(typeof kangCaoSelectionActive !== 'undefined' && kangCaoSelectionActive){
     endKangCaoCheck();   // clear stale highlight state before advancing
   }
@@ -9527,7 +9798,7 @@ if (typeof stepAIOnce === 'function') window.stepAIOnce = stepAIOnce;
 if (typeof updateAIStatusBar === 'function') window.updateAIStatusBar = updateAIStatusBar;
 if (typeof advanceRoundState === 'function') window.advanceRoundState = advanceRoundState;
 if (typeof scheduleAICheck === 'function') window.scheduleAICheck = scheduleAICheck;
-window.__gameRef = { get troopConfig(){ return troopConfig; }, get troopState(){ return troopState; }, get modeConfig(){ return modeConfig; }, get FC(){ return FC; }, get VALID_PROVINCE_ID_SET(){ return VALID_PROVINCE_ID_SET; } };
+window.__gameRef = { get troopConfig(){ return troopConfig; }, get troopState(){ return troopState; }, get modeConfig(){ return modeConfig; }, get FC(){ return FC; }, get VALID_PROVINCE_ID_SET(){ return VALID_PROVINCE_ID_SET; }, get stateIndex(){ return stateIndex; } };
 
 let _lastMobLand = null;
 window.addEventListener('resize', () => {
@@ -9863,6 +10134,9 @@ function openBattleUI(pending) {
     _bindBattlePanelDrag();
   }
   document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = 'hidden'; });
+  if (typeof window.scheduleAICheck === 'function') {
+    setTimeout(() => window.scheduleAICheck(), 450);
+  }
 }
 
 function closeBattleUI(opts = {}) {
@@ -9883,6 +10157,10 @@ function closeBattleUI(opts = {}) {
     if (typeof window.recalcVP === 'function') window.recalcVP();
     if (typeof window.updateIndicator === 'function') window.updateIndicator();
     if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+    const _advancedByAI = (typeof window.__onBattleClosedFromAI === 'function') ? window.__onBattleClosedFromAI() : false;
+    if (!_advancedByAI && ended && ended.hasRolledAnyDie && !opts.skipAutoAdvance) {
+      if (typeof window.scheduleAutoAdvance === 'function') window.scheduleAutoAdvance();
+    }
     if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
   }
 }
@@ -10013,7 +10291,7 @@ function selectBattleDieForReroll(idx) {
   renderBattleUI();
 }
 
-function useBattleStrategist(stratIdx) {
+function useBattleStrategist(stratIdx, isAI = false) {
   if (!_battle || _battle.step !== 'reroll_or_confirm') return;
   if (_battle.selectedDieIdx === null) {
     if (typeof window.showToast === 'function') window.showToast('請先點選一顆要重擲的骰子');
@@ -10032,34 +10310,47 @@ function useBattleStrategist(stratIdx) {
 
   const dieIdx = _battle.selectedDieIdx;
   const oldVal = _battle.dice[dieIdx];
-  const newVal = Math.floor(Math.random() * 6) + 1;
-  _battle.dice[dieIdx] = newVal;
-  _battle.selectedDieIdx = null;
+  const finalizeReroll = () => {
+    if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+    _battle.rerollingDieIdx = null;
+    const newVal = Math.floor(Math.random() * 6) + 1;
+    _battle.dice[dieIdx] = newVal;
+    _battle.selectedDieIdx = null;
 
-  const strikerId = _battle.activeStrikerId;
-  const cfg = window.__gameRef.troopConfig[strikerId];
-  const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
-  const hits = _battle.dice.filter((v) => v <= combat).length;
-  const atkOwner = _sideOwnerLabel(cfg.faction);
-  _battle.lastRerollInfo = { dieIdx, oldVal, newVal, strategist: found.name };
-  _battle.banner = `${atkOwner}：${found.name}重擲（${oldVal}→${newVal}）→ 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
-  if (typeof window.showToast === 'function') {
-    window.showToast(`${found.name}重擲：${oldVal} → ${newVal}（${hits} 點傷害）`);
+    const strikerId = _battle.activeStrikerId;
+    const cfg = window.__gameRef.troopConfig[strikerId];
+    const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
+    const hits = _battle.dice.filter((v) => v <= combat).length;
+    const atkOwner = _sideOwnerLabel(cfg.faction);
+    _battle.lastRerollInfo = { dieIdx, oldVal, newVal, strategist: found.name };
+    _battle.banner = `${atkOwner}：${found.name}重擲（${oldVal}→${newVal}）→ 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
+    if (typeof window.showToast === 'function') {
+      window.showToast(`${found.name}重擲：${oldVal} → ${newVal}（${hits} 點傷害）`);
+    }
+    if (typeof window.bigLogEvent === 'function') {
+      window.bigLogEvent('battle_reroll', {
+        strategist: found.name,
+        strategistFaction: found.faction,
+        strikerId,
+        slotIdx: dieIdx,
+        oldVal,
+        newVal,
+        combat,
+        hits,
+        all: _battle.dice.slice()
+      });
+    }
+    renderBattleUI();
+  };
+
+  if (isAI) {
+    _battle.rerollingDieIdx = dieIdx;
+    _battle.banner = `${found.name}重擲骰子中…`;
+    renderBattleUI();
+    setTimeout(finalizeReroll, 700);
+  } else {
+    finalizeReroll();
   }
-  if (typeof window.bigLogEvent === 'function') {
-    window.bigLogEvent('battle_reroll', {
-      strategist: found.name,
-      strategistFaction: found.faction,
-      strikerId,
-      slotIdx: dieIdx,
-      oldVal,
-      newVal,
-      combat,
-      hits,
-      all: _battle.dice.slice()
-    });
-  }
-  renderBattleUI();
 }
 
 function confirmBattleDice() {
@@ -10238,17 +10529,24 @@ function renderBattleUI() {
     const combat = st.combat || cfg.combat;
     const isActed = _battle.acted.has(id);
     const isActive = _battle.activeStrikerId === id && (_battle.step === 'roll' || _battle.step === 'reroll_or_confirm');
-    const isEligible = _battle.step === 'pick_striker' && _battle.eligibleIds.includes(id);
+    const _mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const _activeFac = _battle.activeRole === 'defender' ? _battle.defenderFaction : _battle.attackerFaction;
+    const _activeSide = _sideOwnerLabel(_activeFac) === '曹操方' ? 'cao' : 'anti';
+    const _isAIControlledPick = _mc[_activeSide] === 'ai';
+    const _isAnyEligible = _battle.step === 'pick_striker' && _battle.eligibleIds.includes(id);
+    const isEligible = _isAnyEligible && !_isAIControlledPick;
+    const isAIEligible = _isAnyEligible && _isAIControlledPick;
     const isTarget = dmgTargets.has(id);
 
     const slotCls = ['battle-piece-slot'];
     if (isActive) slotCls.push('is-attacking');
     if (isEligible) slotCls.push('is-eligible');
+    if (isAIEligible) slotCls.push('is-ai-eligible');
     if (isTarget) slotCls.push('is-damage-target');
     if (isActed) slotCls.push('is-acted');
 
     let onclick = '';
-    if (isEligible) onclick = `selectBattleStriker('${id}')`;
+    if (isEligible || isAIEligible) onclick = `selectBattleStriker('${id}')`;
     else if (isTarget) onclick = `applyBattleDamageTo('${id}')`;
 
     const pieceCls = ['troop-piece'];
@@ -10308,7 +10606,8 @@ function renderBattleUI() {
         const rr = _battle.lastRerollInfo && _battle.lastRerollInfo.dieIdx === i ? _battle.lastRerollInfo : null;
         const rrStyle = rr ? ' style="box-shadow:0 0 0 3px #f59e0b,0 0 14px rgba(245,158,11,0.75);"' : '';
         const rrTitle = rr ? `已由${rr.strategist}重擲（${rr.oldVal}→${rr.newVal}）` : '點此重擲此骰（搭配謀士翻面）';
-        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}" onclick="rerollBattleMiniDie(${i})"${rrStyle} title="${rrTitle}">${_buildDotDieHTML(val)}</button>`;
+        const isRerolling = _battle.rerollingDieIdx === i ? ' is-rerolling' : '';
+        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}${isRerolling}" onclick="rerollBattleMiniDie(${i})"${rrStyle} title="${rrTitle}">${_buildDotDieHTML(val)}</button>`;
       }).join('');
       diceArea.innerHTML = `<div class="battle-dice-readout">${diceHtml}</div><button class="battle-action-btn primary" onclick="confirmBattleDice()">確認結果</button>`;
     } else if ((_battle.step === 'assign_damage' || _battle.step === 'damage_flash') && _battle.dice.length > 0 && _battle.activeStrikerId) {
@@ -10453,7 +10752,7 @@ function attachBattleGlobals() {
   window.__getBattleSyncState = getBattleSyncState;
   window.__applyBattleSyncState = applyBattleSyncState;
   window.__battleTryAIReroll = function () {
-    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId || _battle.rerollingDieIdx != null) return false;
     if (_battle._aiRerolledKey === (_battle.activeStrikerId + '|' + _battle.acted.size)) return false;
     const strikerId = _battle.activeStrikerId;
     const { troopConfig, troopState } = window.__gameRef;
@@ -10470,23 +10769,40 @@ function attachBattleGlobals() {
     const hitIdx = _battle.dice.findIndex((v) => v !== null && v <= combat);
     const missIdx = _battle.dice.findIndex((v) => v !== null && v > combat);
 
+    // Check if the defending side (opposite of striker) still has unacted units waiting to strike
+    const oppIds = _battle.activeRole === 'defender' ? _battle.attackerIds : _battle.defenderIds;
+    const hasUnactedOpp = (oppIds || []).some((id) => troopState[id] && troopState[id].hp > 0 && !_battle.acted.has(id));
+    const isLastTurnOfRound = (window.__gameRef && typeof window.__gameRef.stateIndex === 'number')
+      ? window.__gameRef.stateIndex >= 5
+      : false;
+
     let chosenStrat = null;
     let chosenDieIdx = -1;
-    // Prefer enemy strategist ONLY if that enemy side is AI (never steal a human's strategist!)
-    if (hitIdx >= 0 && combat <= 3 && isSideAI(!isCaoStriker)) {
-      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
-      chosenDieIdx = hitIdx;
+    // Prefer enemy strategist (ONLY if enemy side is AI — never steal a human's strategist!):
+    //  - Cancel hits before our unacted units swing (saves 1 HP + preserves extra attack die!)
+    //  - On final action of the round, strategists reset anyway — spend it even on combat <= 4 hits
+    if (hitIdx >= 0 && isSideAI(!isCaoStriker)) {
+      const worthCancel = (combat <= 3) || (hasUnactedOpp && combat <= 4) || (isLastTurnOfRound && combat <= 4);
+      if (worthCancel) {
+        chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
+        chosenDieIdx = hitIdx;
+      }
     }
-    // Else own strategist ONLY if own side is AI
-    if (!chosenStrat && missIdx >= 0 && combat >= 4 && isSideAI(isCaoStriker)) {
-      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') === isCaoStriker);
-      chosenDieIdx = missIdx;
+    // Else own strategist ONLY if own side is AI:
+    //  - Always reroll misses for combat >= 4 (66.7%+ hit chance)
+    //  - On final action of the round, also reroll combat === 3 misses (50% free hit before reset!)
+    if (!chosenStrat && missIdx >= 0 && isSideAI(isCaoStriker)) {
+      const worthBoost = (combat >= 4) || (isLastTurnOfRound && combat >= 3);
+      if (worthBoost) {
+        chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') === isCaoStriker);
+        chosenDieIdx = missIdx;
+      }
     }
     if (!chosenStrat || chosenDieIdx < 0) return false;
 
     _battle._aiRerolledKey = strikerId + '|' + _battle.acted.size;
     _battle.selectedDieIdx = chosenDieIdx;
-    useBattleStrategist(chosenStrat.idx);
+    useBattleStrategist(chosenStrat.idx, true);
     return true;
   };
   window.__onStrategistFlippedInBattle = function (faction) {
@@ -10940,6 +11256,7 @@ function deployKangCaoTroop(troopId, provinceId) {
   if (!wrapper || !province) return;
   if (typeof window.dropTroopOnProvince === 'function') {
     window.dropTroopOnProvince(wrapper, province, true);
+    if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
   }
   if (typeof window.endKangCaoCheck === 'function') window.endKangCaoCheck();
   if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
@@ -10949,6 +11266,7 @@ function deployKangCaoTroop(troopId, provinceId) {
 function healKangCaoTroop(troopId) {
   if (typeof window.changeTroopHp === 'function') {
     window.changeTroopHp(troopId, 1, { stopPropagation() {} });
+    if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
   }
   if (typeof window.endKangCaoCheck === 'function') window.endKangCaoCheck();
   if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
@@ -11287,6 +11605,14 @@ const CHAT_QUICK_PHRASES = ['好棋！', '快點出牌', '承讓', '求饒'];
 let _chatOpen = false;
 let _chatUnread = 0;
 let _chatMessages = [];
+let _aiChatEnabled = true;
+let _aiBubbleTimer = null;
+let _advisorBusy = false;
+const AI_CHAT_STORAGE_KEY = '3k_ai_chat_enabled';
+try {
+  const saved = localStorage.getItem(AI_CHAT_STORAGE_KEY);
+  if (saved !== null) _aiChatEnabled = saved === '1';
+} catch (e) {}
 
 function _chatEscape(str) {
   return String(str)
@@ -11384,6 +11710,89 @@ function sendChatText(rawText) {
   }
   const input = document.getElementById('sg-chat-input');
   if (input && rawText === undefined) input.value = '';
+  // If local user asks 軍師 / 建議 in chat, automatically consult advisor AI!
+  const onlineActive = !!(window.__net && window.__net.conn);
+  if (!onlineActive && /軍師|建議|點打|點行/.test(text)) {
+    setTimeout(() => askAdvisorAI(), 150);
+  }
+}
+
+function setAIChatEnabled(enabled) {
+  _aiChatEnabled = !!enabled;
+  try { localStorage.setItem(AI_CHAT_STORAGE_KEY, _aiChatEnabled ? '1' : '0'); } catch (e) {}
+  if (!_aiChatEnabled) {
+    const b = document.getElementById('sg-ai-bubble');
+    if (b) b.style.display = 'none';
+  }
+}
+
+function showAIBubble(sender, text, side = 'advisor') {
+  if (!_aiChatEnabled) return;
+  const bubble = document.getElementById('sg-ai-bubble');
+  if (!bubble) return;
+  bubble.className = 'sg-ai-bubble is-' + side + ' is-visible';
+  bubble.innerHTML = `<span class="sg-ai-bubble-sender">${_chatEscape(sender)}</span><span class="sg-ai-bubble-text">${_chatEscape(text)}</span>`;
+  bubble.style.display = 'flex';
+  if (_aiBubbleTimer) clearTimeout(_aiBubbleTimer);
+  _aiBubbleTimer = setTimeout(() => {
+    bubble.classList.remove('is-visible');
+    setTimeout(() => {
+      if (!bubble.classList.contains('is-visible')) bubble.style.display = 'none';
+    }, 260);
+  }, 4500);
+}
+
+function aiChatSpeak(side, text) {
+  if (!_aiChatEnabled) return;
+  const onlineActive = !!(window.__net && window.__net.conn);
+  if (onlineActive) return;
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  const sender = side === 'cao' ? '曹操 AI' : (side === 'anti' ? '反曹 AI' : '軍師');
+  receiveChatMessage({ sender, side: side || 'local', text: clean, ts: Date.now() });
+  showAIBubble(sender, clean, side || 'advisor');
+}
+
+function askAdvisorAI() {
+  if (_advisorBusy) return;
+  const eng = window.__aiEngine;
+  if (!eng || typeof eng.searchBestAction !== 'function' || typeof eng.buildSimStateFromDOM !== 'function') {
+    receiveChatMessage({ sender: '軍師', side: 'local', text: '軍師暫時未就緒，請開始對局後再試。' });
+    showAIBubble('軍師', '請先開始對局再問計。', 'advisor');
+    return;
+  }
+  const sim = eng.buildSimStateFromDOM();
+  if (!sim) {
+    receiveChatMessage({ sender: '軍師', side: 'local', text: '暫時未能讀取棋盤局勢。' });
+    return;
+  }
+  const side = typeof window.__sideOfPlayerTurn === 'function' ? window.__sideOfPlayerTurn() : 'cao';
+  const sideZh = side === 'cao' ? '曹操方' : '反曹方';
+  _advisorBusy = true;
+  receiveChatMessage({ sender: '軍師', side, text: `正為${sideZh}推演局勢中…` });
+  showAIBubble('軍師', `正為${sideZh}推演中…`, 'advisor');
+  setTimeout(() => {
+    try {
+      const res = eng.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 8, timeBudgetMs: 2500 });
+      const zhFn = typeof window.__zhText === 'function' ? window.__zhText : (s) => s;
+      const act = res && res.bestAction;
+      let msg;
+      if (!act || act.type === 'pass') {
+        msg = `目前${sideZh}無明顯好棋，建議按兵不動或推進回合。`;
+      } else {
+        const label = zhFn(act.label || res.reasoning || act.type);
+        const reason = res.reasoning ? zhFn(res.reasoning) : '';
+        msg = `建議：${label}` + (reason && reason !== label ? `（${reason}）` : '');
+      }
+      msg = msg.slice(0, 195);
+      receiveChatMessage({ sender: '軍師', side, text: msg });
+      showAIBubble('軍師', msg, 'advisor');
+    } catch (err) {
+      receiveChatMessage({ sender: '軍師', side, text: '推演發生錯誤，請稍後再試。' });
+    } finally {
+      _advisorBusy = false;
+    }
+  }, 30);
 }
 
 function submitChatInput() {
@@ -11580,12 +11989,18 @@ function _initDraggableRoundBar() {
 function initDraggableUI() {
   _initDraggableChat();
   _initDraggableRoundBar();
+  const cb = document.getElementById('sg-ai-chat-enabled');
+  if (cb) cb.checked = _aiChatEnabled;
 }
 
 function attachChatGlobals() {
   window.toggleChatDrawer = toggleChatDrawer;
   window.sendChatText = sendChatText;
   window.submitChatInput = submitChatInput;
+  window.setAIChatEnabled = setAIChatEnabled;
+  window.askAdvisorAI = askAdvisorAI;
+  window.showAIBubble = showAIBubble;
+  window.__aiChatSpeak = aiChatSpeak;
   window.__receiveChatMessage = receiveChatMessage;
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initDraggableUI, { once: true });
@@ -11597,7 +12012,7 @@ function attachChatGlobals() {
 
 /* ===== js/ai.js ===== */
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.41)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v2.4)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *
@@ -11848,15 +12263,16 @@ function simulateBattleEV(atkIds, defIds, cfgMap = troopConfig, stateMap = {}, t
  */
 function evaluateBoardState(simState) {
   const curRound = simState.round || 1;
-  const roundWeight = 1 + Math.max(0, curRound - 1) * 0.25;
+  const roundWeight = curRound === 6 ? 3.2 : (1 + Math.max(0, curRound - 1) * 0.25);
   const vp = computeCaoVP(simState);
   let score = 0;
 
   // 1. VP / Resource control (heavily weighted toward round 6)
   score += vp * 18 * roundWeight;
   // Critical rule thresholds: >= 6 triggers 抗曹判定, >= 7 grants 先手 next round!
-  if (vp >= 7) score += 26;
-  else if (vp >= 6) score -= 12; // Triggers 抗曹判定 risk without gaining 先手!
+  const neutralRemaining = Object.values(simState.diplo || {}).filter((d) => d && d.col === 'zhongli').length;
+  if (vp >= 7) score += curRound === 6 ? 60 : 26;
+  else if (vp >= 6 && curRound < 6 && neutralRemaining > 0) score -= 12; // Triggers 抗曹判定 risk without gaining 先手!
 
   // 2. Troop power & faction survival (already reflects diplomacy side via _factionSide!)
   const facPower = {};
@@ -11884,7 +12300,8 @@ function evaluateBoardState(simState) {
       if (missingHp > 0) {
         const starFactor = combat >= 4 ? 2.2 : (combat >= 3 ? 1.5 : 1.0);
         const criticalBonus = s.hp <= 1 ? 6 : (s.hp === 2 ? 3 : 0);
-        score -= sign * roleMult * (missingHp * 3.8 * starFactor + criticalBonus);
+        const woundEndgameScale = curRound === 6 ? 0.45 : (curRound === 5 ? 0.8 : 1.0);
+        score -= sign * roleMult * woundEndgameScale * (missingHp * 3.8 * starFactor + criticalBonus);
       }
       facPower[f] = (facPower[f] || 0) + power;
       facHp[f] = (facHp[f] || 0) + s.hp;
@@ -11971,7 +12388,7 @@ function evaluateBoardState(simState) {
 
   // 6. Emperor readiness (挾天子以令諸侯) & unused strategist reroll tempo
   if (simState.emperorReady) {
-    score += hasLiancaoAlly ? 7 : 3;
+    score += curRound === 6 ? (hasLiancaoAlly ? 2 : 0.5) : (hasLiancaoAlly ? 7 : 3);
   }
   for (const [fac, cnt] of Object.entries(simState.strategists || {})) {
     if (cnt <= 0) continue;
@@ -12192,7 +12609,7 @@ function generateLegalActions(simState, side) {
           const ev = simulateBattleEV(groupIds, defIds, troopConfig, troopState, 100, { atkStrats, defStrats });
           // Keep meaningful attrition raids (e.g. >= 25% chance to deal >= 2 dmg forcing heal!)
           // Only prune hopeless attacks that neither win nor disrupt tempo.
-          if (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16) continue;
+          if ((ev.atkWinRate < 0.06 && ev.probDefDmg2Plus < 0.25 && ev.expectedAtkHpLost >= ev.expectedDefHpLost * 1.1) || (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16)) continue;
           const followUp = (ev.atkWinRate < ev.defWinRate && ev.probDefDmg2Plus >= 0.25)
             ? _countFollowUpStacks(dst, side, troopState, diplo, simState.emperorReady)
             : { count: 0 };
@@ -12211,6 +12628,18 @@ function generateLegalActions(simState, side) {
           });
         } else if (PROVINCE_RESOURCES[dst] > 0 && dstCtrl === null) {
           // Capture truly empty VP province (do not enter neutral-held provinces)!
+          // In Round 6 endgame, also allow splitting 1 troop from a 2+ stack to snatch an empty VP city while holding origin!
+          const curR = simState.round || 1;
+          if (curR === 6 && groupIds.length >= 2 && (PROVINCE_RESOURCES[stack.prov] || 0) > 0) {
+            actions.push({
+              type: 'move',
+              faction: stack.faction,
+              from: stack.prov,
+              to: dst,
+              troopIds: [groupIds[groupIds.length - 1]],
+              label: `殘局分兵佔領 ${stack.prov} → ${dst}（+${PROVINCE_RESOURCES[dst]}資源）`
+            });
+          }
           actions.push({
             type: 'move',
             faction: stack.faction,
@@ -12406,10 +12835,25 @@ function buildStrategicPlan(simState, side = 'cao', opts = {}) {
   return { side, round: curRound, thisRound, nextRound, rounds, primaryLine, summary };
 }
 
+/**
+ * Risk-aware adjustment (Expectiminimax spirit) for dice battles:
+ *  - When leading: penalize high-variance coin flips (avoid throwing away a winning position).
+ *  - When trailing: modestly reward comeback upside on contested battles.
+ */
+function computeBattleRiskAdjustment(ev, isLeading, isTrailing) {
+  if (!ev) return 0;
+  const pWin = Math.max(0, Math.min(1, ev.atkWinRate || 0));
+  const pLose = Math.max(0, Math.min(1, ev.defWinRate || 0));
+  const variance = pWin * pLose; // max 0.25 at 50/50 coin flip
+  if (isLeading) return -variance * 10; // up to -2.5 penalty for a pure 50/50 gamble
+  if (isTrailing && pWin >= 0.25 && pWin <= 0.70) return variance * 6; // up to +1.5 comeback incentive
+  return 0;
+}
+
 function searchBestAction(simState, side = 'cao', opts = {}) {
-  const maxDepth = opts.maxDepth || 3;
-  const beamWidth = opts.beamWidth || 8;
-  const timeBudgetMs = opts.timeBudgetMs || 1800;
+  const maxDepth = opts.maxDepth || 5;
+  const beamWidth = opts.beamWidth || 14;
+  const timeBudgetMs = opts.timeBudgetMs || 8000;
   const deadline = Date.now() + timeBudgetMs;
   const maximizing = side === 'cao';
   let nodes = 0;
@@ -12468,9 +12912,18 @@ function searchBestAction(simState, side = 'cao', opts = {}) {
   for (let d = 1; d <= maxDepth; d++) {
     if (Date.now() > deadline && d > 1) break;
     const nextSide = side === 'cao' ? 'anti' : 'cao';
+    const baseBoardScore = evaluateBoardState(simState);
+    const sideAdvantage = side === 'cao' ? baseBoardScore : -baseBoardScore;
+    const isLeading = sideAdvantage > 3.5;
+    const isTrailing = sideAdvantage < -3.5;
+
     const evaluated = [];
     for (const a of rootActions) {
-      const val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
+      let val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
+      if (a.type === 'attack' && a.ev) {
+        const adj = computeBattleRiskAdjustment(a.ev, isLeading, isTrailing);
+        val += side === 'cao' ? adj : -adj;
+      }
       evaluated.push({ action: a, score: val });
       if (Date.now() > deadline && d > 1) break;
     }
@@ -13360,9 +13813,14 @@ if (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState)
 </div>
 
 <div class="sg-chat-widget" id="sg-chat-widget">
+  <div class="sg-ai-bubble" id="sg-ai-bubble" style="display:none;" onclick="this.style.display='none'" title="點擊關閉氣泡"></div>
   <div class="sg-chat-drawer" id="sg-chat-drawer" style="display:none;">
     <div class="sg-chat-header">
       <span>💬 對局聊天</span>
+      <label class="sg-ai-chat-toggle" title="勾選後 AI 會在對局時透過半透明氣泡與你對話">
+        <input type="checkbox" id="sg-ai-chat-enabled" checked onchange="setAIChatEnabled(this.checked)">
+        <span>AI 對話</span>
+      </label>
       <button class="sg-chat-close" onclick="toggleChatDrawer()" title="收起聊天">✕</button>
     </div>
     <div class="sg-chat-messages" id="sg-chat-messages">
@@ -13382,6 +13840,7 @@ if (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState)
         <button class="sg-phrase-btn" onclick="sendChatText('快點出牌')">快點出牌</button>
         <button class="sg-phrase-btn" onclick="sendChatText('承讓')">承讓</button>
         <button class="sg-phrase-btn" onclick="sendChatText('求饒')">求饒</button>
+        <button class="sg-phrase-btn sg-advisor-btn" onclick="askAdvisorAI()" title="請軍師（AI）分析當前局勢並給予建議">🪭 問軍師</button>
       </div>
     </div>
     <div class="sg-chat-input-row">

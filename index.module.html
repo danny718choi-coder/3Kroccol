@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v1.41</title>
+<title>曹魏開國 - 遊戲追蹤器 v2.4.1</title>
 <!-- __INLINE_CSS__ -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -725,9 +725,14 @@
 </div>
 
 <div class="sg-chat-widget" id="sg-chat-widget">
+  <div class="sg-ai-bubble" id="sg-ai-bubble" style="display:none;" onclick="this.style.display='none'" title="點擊關閉氣泡"></div>
   <div class="sg-chat-drawer" id="sg-chat-drawer" style="display:none;">
     <div class="sg-chat-header">
       <span>💬 對局聊天</span>
+      <label class="sg-ai-chat-toggle" title="勾選後 AI 會在對局時透過半透明氣泡與你對話">
+        <input type="checkbox" id="sg-ai-chat-enabled" checked onchange="setAIChatEnabled(this.checked)">
+        <span>AI 對話</span>
+      </label>
       <button class="sg-chat-close" onclick="toggleChatDrawer()" title="收起聊天">✕</button>
     </div>
     <div class="sg-chat-messages" id="sg-chat-messages">
@@ -747,6 +752,7 @@
         <button class="sg-phrase-btn" onclick="sendChatText('快點出牌')">快點出牌</button>
         <button class="sg-phrase-btn" onclick="sendChatText('承讓')">承讓</button>
         <button class="sg-phrase-btn" onclick="sendChatText('求饒')">求饒</button>
+        <button class="sg-phrase-btn sg-advisor-btn" onclick="askAdvisorAI()" title="請軍師（AI）分析當前局勢並給予建議">🪭 問軍師</button>
       </div>
     </div>
     <div class="sg-chat-input-row">
