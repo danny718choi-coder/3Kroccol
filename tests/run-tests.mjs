@@ -15,7 +15,8 @@ import {
   computeRegionLayout
 } from '../js/layout.js';
 import { validateGameState, sanitizeTroopLocation } from '../js/state.js';
-import { simulateBattleEV, evaluateBoardState, searchBestAction, computeCaoVP, buildStrategicPlan, generateLegalActions } from '../js/ai.js';
+import { simulateBattleEV, evaluateBoardState, searchBestAction, computeCaoVP, buildStrategicPlan, generateLegalActions, computeBattleRiskAdjustment
+} from '../js/ai.js';
 import { sortBattleTroops, computeNextStrikeTurn, getHighestHpTargets } from '../js/battle.js';
 import {
   setManagedTimeout,
@@ -632,6 +633,55 @@ test('AI excludes neutral (zhongli) factions from Anti-Cao actions and power eva
   };
   assert.equal(evaluateBoardState(st), evaluateBoardState(stNoLiubei),
     'neutral liubei troops must NOT affect evaluateBoardState() power score');
+});
+
+test('AI evaluateBoardState rewards softening defender only when a follow-up stack can reach it', () => {
+  const diplo = {
+    liubei: { col: 'fancao', flipped: true },
+    liubiao: { col: 'fancao', flipped: true },
+    zhangxiu: { col: 'zhongli', flipped: false },
+    zhangyang: { col: 'zhongli', flipped: false },
+    yuanshu: { col: 'zhongli', flipped: false },
+    lvbu: { col: 'zhongli', flipped: false }
+  };
+  const withFollowUp = {
+    round: 2,
+    caoTurn: false,
+    troopState: {
+      caoren: { location: 'region-runan', hp: 2, maxHp: 4, combat: 3 },
+      ganning: { location: 'region-anfeng', hp: 3, maxHp: 3, combat: 3 },
+      huangzhu: { location: 'region-anfeng', hp: 4, maxHp: 4, combat: 2 }
+    },
+    diplo,
+    fallen: new Set(),
+    strategists: {},
+    emperorReady: true
+  };
+  // Put liubiao in region-henei blocked by neutral zhangyang in region-yingchuan (and not adjacent to runan)
+  const noFollowUp = {
+    ...withFollowUp,
+    troopState: {
+      caoren: { location: 'region-runan', hp: 2, maxHp: 4, combat: 3 },
+      ganning: { location: 'region-henei', hp: 3, maxHp: 3, combat: 3 },
+      huangzhu: { location: 'region-henei', hp: 4, maxHp: 4, combat: 2 },
+      zhangyang_troop: { location: 'region-yingchuan', hp: 4, maxHp: 4, combat: 2 },
+      zhangxiu_troop: { location: 'region-chenliu', hp: 4, maxHp: 4, combat: 3 }
+    }
+  };
+  // Lower score is better for Anti-Cao; withFollowUp should be better (lower) for Anti-Cao
+  const sWith = evaluateBoardState(withFollowUp);
+  const sWithout = evaluateBoardState(noFollowUp);
+  assert.ok(sWith < sWithout, `softened caoren with follow-up in range (${sWith}) should score better for Anti-Cao than without (${sWithout})`);
+});
+
+test('AI computeBattleRiskAdjustment penalizes coin flips when leading and rewards comeback shots when trailing', () => {
+  const coinFlip = { atkWinRate: 0.5, defWinRate: 0.5 };
+  const safeWin = { atkWinRate: 0.95, defWinRate: 0.05 };
+  const leadFlip = computeBattleRiskAdjustment(coinFlip, true, false);
+  const leadSafe = computeBattleRiskAdjustment(safeWin, true, false);
+  const trailFlip = computeBattleRiskAdjustment(coinFlip, false, true);
+  assert.ok(leadFlip < leadSafe, `Expected leading coin-flip (${leadFlip}) < safe win (${leadSafe})`);
+  assert.ok(trailFlip > 0, `Expected trailing coin-flip (${trailFlip}) > 0`);
 });
 
 if (!process.exitCode) {

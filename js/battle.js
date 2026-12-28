@@ -321,6 +321,10 @@ export function openBattleUI(pending) {
     _bindBattlePanelDrag();
   }
   document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = 'hidden'; });
+  if (window.__fx) { window.__fx.playSfx('drum'); window.__fx.flash('rgba(239,68,68,0.22)'); window.__fx.shake(modal?.querySelector('.battle-panel')); }
+  if (typeof window.scheduleAICheck === 'function') {
+    setTimeout(() => window.scheduleAICheck(), 450);
+  }
 }
 
 export function closeBattleUI(opts = {}) {
@@ -341,6 +345,11 @@ export function closeBattleUI(opts = {}) {
     if (typeof window.recalcVP === 'function') window.recalcVP();
     if (typeof window.updateIndicator === 'function') window.updateIndicator();
     if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+    const _openedPendingKC = (typeof window.__flushPendingKangCao === 'function') ? window.__flushPendingKangCao() : false;
+    const _advancedByAI = (typeof window.__onBattleClosedFromAI === 'function') ? window.__onBattleClosedFromAI() : false;
+    if (!_openedPendingKC && !_advancedByAI && ended && ended.hasRolledAnyDie && !opts.skipAutoAdvance) {
+      if (typeof window.scheduleAutoAdvance === 'function') window.scheduleAutoAdvance();
+    }
     if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
   }
 }
@@ -450,13 +459,20 @@ function _afterAllDiceRolled() {
   const atkOwner = _sideOwnerLabel(cfg.faction);
 
   _battle.step = 'reroll_or_confirm';
+  _battle.humanTouchedReroll = false;
   _battle.selectedDieIdx = null;
+  _battle.lastRerollInfo = null;
+  if (window.__fx) window.__fx.playSfx('dice');
   if (strats.length > 0) {
     _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可點下方謀士／骰子重擲，或按「確認結果」`);
   } else {
     _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（共 ${hits} 點傷害）— 按「確認結果」繼續`);
   }
   renderBattleUI();
+  // Let opposing AI side check if it wants to spend a Rule 11 strategist reroll on a human roll
+  if (typeof window.scheduleAICheck === 'function') {
+    setTimeout(() => window.scheduleAICheck(), 700);
+  }
 }
 
 export function selectBattleDieForReroll(idx) {
@@ -465,7 +481,7 @@ export function selectBattleDieForReroll(idx) {
   renderBattleUI();
 }
 
-export function useBattleStrategist(stratIdx) {
+export function useBattleStrategist(stratIdx, isAI = false) {
   if (!_battle || _battle.step !== 'reroll_or_confirm') return;
   if (_battle.selectedDieIdx === null) {
     if (typeof window.showToast === 'function') window.showToast('請先點選一顆要重擲的骰子');
@@ -482,17 +498,50 @@ export function useBattleStrategist(stratIdx) {
     found.el.classList.add('flipped');
   }
 
-  const newVal = Math.floor(Math.random() * 6) + 1;
-  _battle.dice[_battle.selectedDieIdx] = newVal;
-  _battle.selectedDieIdx = null;
+  const dieIdx = _battle.selectedDieIdx;
+  const oldVal = _battle.dice[dieIdx];
+  const finalizeReroll = () => {
+    if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+    _battle.rerollingDieIdx = null;
+    const newVal = Math.floor(Math.random() * 6) + 1;
+    _battle.dice[dieIdx] = newVal;
+    _battle.selectedDieIdx = null;
 
-  const strikerId = _battle.activeStrikerId;
-  const cfg = window.__gameRef.troopConfig[strikerId];
-  const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
-  const hits = _battle.dice.filter((v) => v <= combat).length;
-  const atkOwner = _sideOwnerLabel(cfg.faction);
-  _battle.banner = `${atkOwner}：${found.name}重擲結果為 ${newVal} → 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
-  renderBattleUI();
+    const strikerId = _battle.activeStrikerId;
+    const cfg = window.__gameRef.troopConfig[strikerId];
+    const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
+    const hits = _battle.dice.filter((v) => v <= combat).length;
+    const atkOwner = _sideOwnerLabel(cfg.faction);
+    _battle.lastRerollInfo = { dieIdx, oldVal, newVal, strategist: found.name };
+    _battle.banner = `${atkOwner}：${found.name}重擲（${oldVal}→${newVal}）→ 目前 [${_battle.dice.join(', ')}]（${hits} 點傷害）`;
+    if (typeof window.showToast === 'function') {
+      window.showToast(`${found.name}重擲：${oldVal} → ${newVal}（${hits} 點傷害）`);
+    }
+    if (typeof window.bigLogEvent === 'function') {
+      window.bigLogEvent('battle_reroll', {
+        strategist: found.name,
+        strategistFaction: found.faction,
+        strikerId,
+        slotIdx: dieIdx,
+        oldVal,
+        newVal,
+        combat,
+        hits,
+        all: _battle.dice.slice()
+      });
+    }
+    renderBattleUI();
+  };
+
+  if (window.__fx) window.__fx.playSfx('dice');
+  if (isAI) {
+    _battle.rerollingDieIdx = dieIdx;
+    _battle.banner = `${found.name}重擲骰子中…`;
+    renderBattleUI();
+    setTimeout(finalizeReroll, 700);
+  } else {
+    finalizeReroll();
+  }
 }
 
 export function confirmBattleDice() {
@@ -671,17 +720,24 @@ export function renderBattleUI() {
     const combat = st.combat || cfg.combat;
     const isActed = _battle.acted.has(id);
     const isActive = _battle.activeStrikerId === id && (_battle.step === 'roll' || _battle.step === 'reroll_or_confirm');
-    const isEligible = _battle.step === 'pick_striker' && _battle.eligibleIds.includes(id);
+    const _mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const _activeFac = _battle.activeRole === 'defender' ? _battle.defenderFaction : _battle.attackerFaction;
+    const _activeSide = _sideOwnerLabel(_activeFac) === '曹操方' ? 'cao' : 'anti';
+    const _isAIControlledPick = _mc[_activeSide] === 'ai';
+    const _isAnyEligible = _battle.step === 'pick_striker' && _battle.eligibleIds.includes(id);
+    const isEligible = _isAnyEligible && !_isAIControlledPick;
+    const isAIEligible = _isAnyEligible && _isAIControlledPick;
     const isTarget = dmgTargets.has(id);
 
     const slotCls = ['battle-piece-slot'];
     if (isActive) slotCls.push('is-attacking');
     if (isEligible) slotCls.push('is-eligible');
+    if (isAIEligible) slotCls.push('is-ai-eligible');
     if (isTarget) slotCls.push('is-damage-target');
     if (isActed) slotCls.push('is-acted');
 
     let onclick = '';
-    if (isEligible) onclick = `selectBattleStriker('${id}')`;
+    if (isEligible || isAIEligible) onclick = `selectBattleStriker('${id}')`;
     else if (isTarget) onclick = `applyBattleDamageTo('${id}')`;
 
     const pieceCls = ['troop-piece'];
@@ -738,7 +794,11 @@ export function renderBattleUI() {
       const combat = troopState[_battle.activeStrikerId].combat || cfg.combat;
       const diceHtml = _battle.dice.map((val, i) => {
         const hit = val !== null && val <= combat;
-        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}" onclick="rerollBattleMiniDie(${i})" title="點此重擲此骰（搭配謀士翻面）">${_buildDotDieHTML(val)}</button>`;
+        const rr = _battle.lastRerollInfo && _battle.lastRerollInfo.dieIdx === i ? _battle.lastRerollInfo : null;
+        const rrStyle = rr ? ' style="box-shadow:0 0 0 3px #f59e0b,0 0 14px rgba(245,158,11,0.75);"' : '';
+        const rrTitle = rr ? `已由${rr.strategist}重擲（${rr.oldVal}→${rr.newVal}）` : '點此重擲此骰（搭配謀士翻面）';
+        const isRerolling = _battle.rerollingDieIdx === i ? ' is-rerolling' : '';
+        return `<button class="battle-die-big ${hit ? 'is-hit' : 'is-miss'}${isRerolling}" onclick="rerollBattleMiniDie(${i})"${rrStyle} title="${rrTitle}">${_buildDotDieHTML(val)}</button>`;
       }).join('');
       diceArea.innerHTML = `<div class="battle-dice-readout">${diceHtml}</div><button class="battle-action-btn primary" onclick="confirmBattleDice()">確認結果</button>`;
     } else if ((_battle.step === 'assign_damage' || _battle.step === 'damage_flash') && _battle.dice.length > 0 && _battle.activeStrikerId) {
@@ -883,7 +943,7 @@ export function attachBattleGlobals() {
   window.__getBattleSyncState = getBattleSyncState;
   window.__applyBattleSyncState = applyBattleSyncState;
   window.__battleTryAIReroll = function () {
-    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId || _battle.rerollingDieIdx != null) return false;
     if (_battle._aiRerolledKey === (_battle.activeStrikerId + '|' + _battle.acted.size)) return false;
     const strikerId = _battle.activeStrikerId;
     const { troopConfig, troopState } = window.__gameRef;
@@ -900,27 +960,55 @@ export function attachBattleGlobals() {
     const hitIdx = _battle.dice.findIndex((v) => v !== null && v <= combat);
     const missIdx = _battle.dice.findIndex((v) => v !== null && v > combat);
 
+    // Check if the defending side (opposite of striker) still has unacted units waiting to strike
+    const oppIds = _battle.activeRole === 'defender' ? _battle.attackerIds : _battle.defenderIds;
+    const hasUnactedOpp = (oppIds || []).some((id) => troopState[id] && troopState[id].hp > 0 && !_battle.acted.has(id));
+    const isLastTurnOfRound = (window.__gameRef && typeof window.__gameRef.stateIndex === 'number')
+      ? window.__gameRef.stateIndex >= 5
+      : false;
+
     let chosenStrat = null;
     let chosenDieIdx = -1;
-    // Prefer enemy strategist ONLY if that enemy side is AI (never steal a human's strategist!)
-    if (hitIdx >= 0 && combat <= 3 && isSideAI(!isCaoStriker)) {
-      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
-      chosenDieIdx = hitIdx;
+    // Prefer enemy strategist (ONLY if enemy side is AI — never steal a human's strategist!):
+    //  - Cancel hits before our unacted units swing (saves 1 HP + preserves extra attack die!)
+    //  - On final action of the round, strategists reset anyway — spend it even on combat <= 4 hits
+    if (hitIdx >= 0 && isSideAI(!isCaoStriker)) {
+      const worthCancel = (combat <= 3) || (hasUnactedOpp && combat <= 4) || (isLastTurnOfRound && combat <= 4);
+      if (worthCancel) {
+        chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') !== isCaoStriker);
+        chosenDieIdx = hitIdx;
+      }
     }
-    // Else own strategist ONLY if own side is AI
-    if (!chosenStrat && missIdx >= 0 && combat >= 4 && isSideAI(isCaoStriker)) {
-      chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') === isCaoStriker);
-      chosenDieIdx = missIdx;
+    // Else own strategist ONLY if own side is AI:
+    //  - Always reroll misses for combat >= 4 (66.7%+ hit chance)
+    //  - On final action of the round, also reroll combat === 3 misses (50% free hit before reset!)
+    if (!chosenStrat && missIdx >= 0 && isSideAI(isCaoStriker)) {
+      const worthBoost = (combat >= 4) || (isLastTurnOfRound && combat >= 3);
+      if (worthBoost) {
+        chosenStrat = strats.find((s) => (_sideOwnerLabel(s.faction) === '曹操方') === isCaoStriker);
+        chosenDieIdx = missIdx;
+      }
     }
     if (!chosenStrat || chosenDieIdx < 0) return false;
 
     _battle._aiRerolledKey = strikerId + '|' + _battle.acted.size;
     _battle.selectedDieIdx = chosenDieIdx;
-    useBattleStrategist(chosenStrat.idx);
+    useBattleStrategist(chosenStrat.idx, true);
     return true;
+  };
+  window.__onStrategistFlippedInBattle = function (faction) {
+    if (!_battle || _battle.step !== 'reroll_or_confirm') return;
+    const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
+    const stratSide = _sideOwnerLabel(faction) === '曹操方' ? 'cao' : 'anti';
+    if (mc[stratSide] === 'human') {
+      _battle.humanTouchedReroll = true;
+    }
   };
   window.__shouldPauseForHumanBattleReroll = function () {
     if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId) return false;
+    // If the human already flipped a strategist on this roll (even their last one!),
+    // NEVER auto-click 確認結果 — let the human finish clicking the dice & confirm manually.
+    if (_battle.humanTouchedReroll) return true;
     const mc = window.__modeConfig || { cao: 'human', anti: 'human' };
     const strikerId = _battle.activeStrikerId;
     const { troopConfig, troopState } = window.__gameRef;

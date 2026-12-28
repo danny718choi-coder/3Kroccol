@@ -11,6 +11,14 @@ const CHAT_QUICK_PHRASES = ['好棋！', '快點出牌', '承讓', '求饒'];
 let _chatOpen = false;
 let _chatUnread = 0;
 let _chatMessages = [];
+let _aiChatEnabled = true;
+let _aiBubbleTimer = null;
+let _advisorBusy = false;
+const AI_CHAT_STORAGE_KEY = '3k_ai_chat_enabled';
+try {
+  const saved = localStorage.getItem(AI_CHAT_STORAGE_KEY);
+  if (saved !== null) _aiChatEnabled = saved === '1';
+} catch (e) {}
 
 function _chatEscape(str) {
   return String(str)
@@ -53,7 +61,7 @@ function _chatRenderMessages() {
     return `
       <div class="sg-chat-msg ${cls}">
         <span class="sg-chat-sender">${_chatEscape(m.sender)}</span>
-        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text)}</span>
+        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text).replace(/\n/g, '<br>')}</span>
       </div>
     `;
   }).join('');
@@ -90,6 +98,9 @@ export function receiveChatMessage(msg) {
     _chatRenderBadge();
   }
   _chatRenderMessages();
+  if (window.__fx && typeof window.__fx.playSfx === 'function' && msg.side !== 'local') {
+    window.__fx.playSfx('chat');
+  }
 }
 
 export function sendChatText(rawText) {
@@ -108,6 +119,122 @@ export function sendChatText(rawText) {
   }
   const input = document.getElementById('sg-chat-input');
   if (input && rawText === undefined) input.value = '';
+  // If local user asks 軍師 / 建議 in chat, automatically consult advisor AI!
+  const onlineActive = !!(window.__net && window.__net.conn);
+  if (!onlineActive && /軍師|建議|點打|點行/.test(text)) {
+    setTimeout(() => askAdvisorAI(), 150);
+  } else if (!onlineActive && _aiChatEnabled) {
+    const isEmoji = /^[\p{Extended_Pictographic}\s]{1,6}$/u.test(text);
+    const replyMap = {
+      '好棋！': ['👍', '承讓！', '多謝誇獎，且看下一著。'],
+      '快點出牌': ['🤔', '莫急，軍師正在推演！', '穩紮穩打，勿操之過急。'],
+      '承讓': ['🔥', '勝負未分，莫要大意！', '😊 且看下回分解。'],
+      '求饒': ['😂', '兵不厭詐，豈可輕饒！', '哈哈，戰場無情！']
+    };
+    const pool = replyMap[text] || (isEmoji ? ['😂', '🔥', '🤔', '👍', '😱'] : null);
+    if (pool) {
+      const reply = pool[Math.floor(Math.random() * pool.length)];
+      const aiSide = (window.__modeConfig && window.__modeConfig.anti === 'ai') ? 'anti' : 'cao';
+      setTimeout(() => aiChatSpeak(aiSide, reply), 550);
+    }
+  }
+}
+
+export function setAIChatEnabled(enabled) {
+  _aiChatEnabled = !!enabled;
+  try { localStorage.setItem(AI_CHAT_STORAGE_KEY, _aiChatEnabled ? '1' : '0'); } catch (e) {}
+  if (!_aiChatEnabled) {
+    const b = document.getElementById('sg-ai-bubble');
+    if (b) b.style.display = 'none';
+  }
+}
+
+export function showAIBubble(sender, text, side = 'advisor') {
+  if (!_aiChatEnabled) return;
+  const bubble = document.getElementById('sg-ai-bubble');
+  if (!bubble) return;
+  bubble.className = 'sg-ai-bubble is-' + side + ' is-visible';
+  bubble.innerHTML = `<span class="sg-ai-bubble-sender">${_chatEscape(sender)}</span><span class="sg-ai-bubble-text">${_chatEscape(text)}</span>`;
+  bubble.style.display = 'flex';
+  if (_aiBubbleTimer) clearTimeout(_aiBubbleTimer);
+  _aiBubbleTimer = setTimeout(() => {
+    bubble.classList.remove('is-visible');
+    setTimeout(() => {
+      if (!bubble.classList.contains('is-visible')) bubble.style.display = 'none';
+    }, 260);
+  }, 5500);
+}
+
+export function aiChatSpeak(side, text) {
+  if (!_aiChatEnabled) return;
+  const onlineActive = !!(window.__net && window.__net.conn);
+  if (onlineActive) return;
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  const sender = side === 'cao' ? '曹操 AI' : (side === 'anti' ? '反曹 AI' : '軍師');
+  receiveChatMessage({ sender, side: side || 'local', text: clean, ts: Date.now() });
+  showAIBubble(sender, clean, side || 'advisor');
+}
+
+export function askAdvisorAI() {
+  if (_advisorBusy) return;
+  const eng = window.__aiEngine;
+  if (!eng || typeof eng.searchBestAction !== 'function' || typeof eng.buildSimStateFromDOM !== 'function') {
+    receiveChatMessage({ sender: '軍師', side: 'local', text: '軍師暫時未就緒，請開始對局後再試。' });
+    showAIBubble('軍師', '請先開始對局再問計。', 'advisor');
+    return;
+  }
+  const sim = eng.buildSimStateFromDOM();
+  if (!sim) {
+    receiveChatMessage({ sender: '軍師', side: 'local', text: '暫時未能讀取棋盤局勢。' });
+    return;
+  }
+  const side = typeof window.__sideOfPlayerTurn === 'function' ? window.__sideOfPlayerTurn() : 'cao';
+  const sideZh = side === 'cao' ? '曹操方' : '反曹方';
+  const zhFn = typeof window.__zhText === 'function' ? window.__zhText : (s) => s;
+  const fmt = (a) => a ? zhFn(a.label || a.type) : '按兵不動（推進回合）';
+  const key = (a) => a ? JSON.stringify([a.type, a.faction, a.troopId, a.troopIds, a.to || a.target]) : 'pass';
+
+  _advisorBusy = true;
+  receiveChatMessage({ sender: '軍師', side, text: `🪭 正為${sideZh}推演三策…` });
+  showAIBubble('軍師', `正為${sideZh}推演上中下三策…`, 'advisor');
+  setTimeout(() => {
+    try {
+      const res = eng.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 8, timeBudgetMs: 2500 });
+      const midAct = (res && res.bestAction) ? res.bestAction : { type: 'pass', label: '按兵不動' };
+      const legal = (typeof eng.generateLegalActions === 'function') ? eng.generateLegalActions(sim, side) : [];
+
+      // 上策（最激進）：優先揀選進攻（或大膽拉攏），並盡量避開同中策完全重複
+      const aggrPool = legal.filter((a) => a.type === 'attack' || a.type === 'diplo');
+      aggrPool.sort((a, b) => {
+        const sA = (a.type === 'attack' ? 100 : 40) + ((a.troopIds ? a.troopIds.length : 1) * 15);
+        const sB = (b.type === 'attack' ? 100 : 40) + ((b.troopIds ? b.troopIds.length : 1) * 15);
+        return sB - sA;
+      });
+      const highAct = aggrPool.find((a) => key(a) !== key(midAct)) || aggrPool[0] || midAct;
+
+      // 下策（最保守）：優先揀選徵召／部署／防守移動／按兵不動
+      const safeRank = { heal: 100, deploy: 80, move: 60, diplo: 40, pass: 20, attack: 0 };
+      const safePool = legal.slice().sort((a, b) => (safeRank[b.type] || 0) - (safeRank[a.type] || 0));
+      const lowAct = safePool.find((a) => key(a) !== key(midAct) && key(a) !== key(highAct))
+        || safePool.find((a) => key(a) !== key(midAct))
+        || { type: 'pass', label: '按兵不動（穩守）' };
+
+      const summary =
+        `🔥 上策（最激進）：${fmt(highAct)}
+` +
+        `⭐ 中策（最好）：${fmt(midAct)}
+` +
+        `🛡️ 下策（最保守）：${fmt(lowAct)}`;
+
+      receiveChatMessage({ sender: '軍師', side, text: summary.slice(0, 198) });
+      showAIBubble('軍師（三策）', `上：${fmt(highAct)}｜中：${fmt(midAct)}｜下：${fmt(lowAct)}`, 'advisor');
+    } catch (err) {
+      receiveChatMessage({ sender: '軍師', side, text: '推演發生錯誤，請稍後再試。' });
+    } finally {
+      _advisorBusy = false;
+    }
+  }, 30);
 }
 
 export function submitChatInput() {
@@ -304,12 +431,18 @@ function _initDraggableRoundBar() {
 export function initDraggableUI() {
   _initDraggableChat();
   _initDraggableRoundBar();
+  const cb = document.getElementById('sg-ai-chat-enabled');
+  if (cb) cb.checked = _aiChatEnabled;
 }
 
 export function attachChatGlobals() {
   window.toggleChatDrawer = toggleChatDrawer;
   window.sendChatText = sendChatText;
   window.submitChatInput = submitChatInput;
+  window.setAIChatEnabled = setAIChatEnabled;
+  window.askAdvisorAI = askAdvisorAI;
+  window.showAIBubble = showAIBubble;
+  window.__aiChatSpeak = aiChatSpeak;
   window.__receiveChatMessage = receiveChatMessage;
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initDraggableUI, { once: true });

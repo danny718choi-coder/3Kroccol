@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v2.4.1</title>
+<title>曹魏開國 - 遊戲追蹤器 v2.5.2</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -2238,8 +2238,8 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   border: 2px solid #0f172a;
 }
 .sg-chat-drawer {
-  width: min(320px, 88vw);
-  height: 360px;
+  width: min(390px, 92vw);
+  height: min(465px, 74vh);
   background: rgba(15, 23, 42, 0.96);
   border: 2px solid rgba(255, 215, 0, 0.72);
   border-radius: 12px;
@@ -2302,12 +2302,13 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 .sg-chat-msg.is-cao .sg-chat-sender { color: #93c5fd; }
 .sg-chat-msg.is-anti .sg-chat-sender { color: #fdba74; }
 .sg-chat-text {
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.48;
   color: #f8fafc;
   word-break: break-word;
 }
 .sg-chat-text.is-emoji {
-  font-size: 26px;
+  font-size: 32px;
   line-height: 1.2;
 }
 .sg-chat-quick {
@@ -2457,20 +2458,20 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   position: absolute;
   bottom: calc(100% + 10px);
   left: 0;
-  min-width: 180px;
-  max-width: 280px;
+  min-width: 240px;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.78);
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.80);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(251, 191, 36, 0.55);
   color: #f8fafc;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.48;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
   cursor: pointer;
   z-index: 950;
@@ -2496,6 +2497,68 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 .sg-ai-bubble-text {
   color: #f1f5f9;
   word-break: break-word;
+}
+
+/* v2.5: Audio mini buttons & VFX keyframes */
+.sg-chat-mini-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.sg-chat-mini-btn:hover { background: rgba(51, 65, 85, 0.95); }
+.sg-chat-mini-btn.is-muted { opacity: 0.55; }
+
+@keyframes fxRippleAnim {
+  0%   { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+}
+.fx-ripple {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid #fbbf24;
+  pointer-events: none;
+  z-index: 9999;
+  animation: fxRippleAnim 0.6s ease-out forwards;
+}
+@keyframes fxFloatAnim {
+  0%   { transform: translate(-50%, 0) scale(0.95); opacity: 1; }
+  100% { transform: translate(-50%, -44px) scale(1.12); opacity: 0; }
+}
+.fx-float-text {
+  position: fixed;
+  font-weight: 800;
+  font-size: 17px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  z-index: 9999;
+  animation: fxFloatAnim 1.05s ease-out forwards;
+}
+@keyframes fxShakeAnim {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 3px); }
+  40% { transform: translate(6px, -3px); }
+  60% { transform: translate(-4px, -2px); }
+  80% { transform: translate(4px, 2px); }
+}
+.fx-shake { animation: fxShakeAnim 0.36s ease-in-out; }
+@keyframes fxFlashAnim {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+.fx-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  animation: fxFlashAnim 0.3s ease-out forwards;
 }
 
 </style>
@@ -3938,7 +4001,7 @@ window.__onBattleClosedFromAI = function(){
     _aiAttackPendingAdvance = false;
     aiAwaitingAdvance = false;
     if(typeof gameOver !== 'undefined' && gameOver) return true;
-    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return true;
+    if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return true;
     advanceRoundState(false);
     return true;
   }
@@ -5131,10 +5194,12 @@ function aiExecuteLookaheadAction(action){
   if(typeof window.__aiChatSpeak === 'function'){
     const _side = sideOfPlayerTurn();
     const _quips = action.type === 'attack'
-      ? [`出兵！${aiLastActionText}`, `趁虛而入：${aiLastActionText}`]
+      ? [`🔥 出兵！${aiLastActionText}`, `⚔️ 趁虛而入：${aiLastActionText}`, `休走！${aiLastActionText}`]
       : (action.type === 'diplo'
-        ? [`謀略拉攏：${aiLastActionText}`, `合縱連橫：${aiLastActionText}`]
-        : [`${aiLastActionText}`]);
+        ? [`🤔 謀略拉攏：${aiLastActionText}`, `👍 合縱連橫：${aiLastActionText}`]
+        : (action.type === 'heal'
+          ? [`🛡️ 整軍備戰：${aiLastActionText}`, `👍 ${aiLastActionText}`]
+          : [`${aiLastActionText}`]));
     const _msg = _quips[Math.floor(Math.random() * _quips.length)];
     window.__aiChatSpeak(_side, _msg);
   }
@@ -5148,6 +5213,7 @@ function aiExecuteLookaheadAction(action){
     destArea.appendChild(piece);
     piece.classList.add('flipped');
     if(typeof updateDiploHeights === 'function') updateDiploHeights();
+    if(window.__fx){ window.__fx.playSfx('diplo'); window.__fx.ripple(piece, '#fbbf24'); }
     if(typeof bigLogEvent === 'function'){
       bigLogEvent('diplo_move', { faction: action.faction, from: fromArea, to: destId, side: sideOfPlayerTurn() });
     }
@@ -5167,6 +5233,7 @@ function aiExecuteLookaheadAction(action){
     const p = document.getElementById(action.target);
     if(!w || !p) return false;
     dropTroopOnProvince(w, p, true);
+    if(window.__fx){ window.__fx.playSfx('drop'); window.__fx.ripple(p, '#fbbf24'); }
     cancelAutoAdvance(); // prevent dropTroopOnProvince's 800ms timer from double-advancing
     advanceRoundState();
     return true;
@@ -6189,14 +6256,14 @@ let currentRound=1;let stateIndex=0;
 let autoAdvanceTimer = null;
 function scheduleAutoAdvance(){
   if(!gameStarted || gameOver) return;   // no auto-advance before game start / after game over
-  if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return; // 抗曹判定 NEVER advances turn!
+  if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return; // 抗曹判定 NEVER advances turn!
   if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
   autoAdvanceTimer = setTimeout(()=>{
     autoAdvanceTimer = null;
     // Never auto-advance while a battle, 抗曹判定, or pending 抗曹 roll is active!
     if(gameOver) return;
     if(typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
-    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return;
+    if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return;
     advanceRoundState(true);
   }, 800);
 }
@@ -6835,6 +6902,11 @@ function changeTroopHp(id,amount,e){
   pushUndoSnapshot(amount>0?'徵召 +1兵力':'戰損 -1兵力');
   st.hp=newHp;
   updateTroopRotation(id);
+  if(window.__fx){
+    const _w = document.getElementById('tw-' + id);
+    if(amount > 0){ window.__fx.playSfx('heal'); window.__fx.floatText(_w, '+1 兵力', '#4ade80'); }
+    else { window.__fx.playSfx('hit'); window.__fx.floatText(_w, '-1', '#f87171'); }
+  }
   if(newHp === 0){
     moveTroopToRecovery(id);
   } else if(amount > 0){
@@ -6850,11 +6922,15 @@ function changeTroopHp(id,amount,e){
   scheduleAutoSave();
 }
 
+function getRecoveryRound(round){
+  return ((round - 1 + 2) % 6) + 1;
+}
+
 function moveTroopToRecovery(id){
   const st=troopState[id];
   const faction=troopConfig[id].faction;
   const sourceProvince=st.location;
-  const recoveryRound=Math.min(currentRound+2,6);
+  const recoveryRound=getRecoveryRound(currentRound);
   st.location='recovering';
   const wrapper=document.getElementById('tw-'+id);
   if(wrapper) wrapper.style.display='none';
@@ -9243,7 +9319,7 @@ document.addEventListener('click', function(e){
     const r = orig.apply(this, arguments);
     bigLogEvent('troop_recovery_start', {
       troopId: id, faction: troopConfig[id].faction,
-      from: src, recoversRound: Math.min(currentRound + 2, 6)
+      from: src, recoversRound: getRecoveryRound(currentRound)
     });
     return r;
   };
@@ -10134,6 +10210,7 @@ function openBattleUI(pending) {
     _bindBattlePanelDrag();
   }
   document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = 'hidden'; });
+  if (window.__fx) { window.__fx.playSfx('drum'); window.__fx.flash('rgba(239,68,68,0.22)'); window.__fx.shake(modal?.querySelector('.battle-panel')); }
   if (typeof window.scheduleAICheck === 'function') {
     setTimeout(() => window.scheduleAICheck(), 450);
   }
@@ -10157,8 +10234,9 @@ function closeBattleUI(opts = {}) {
     if (typeof window.recalcVP === 'function') window.recalcVP();
     if (typeof window.updateIndicator === 'function') window.updateIndicator();
     if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+    const _openedPendingKC = (typeof window.__flushPendingKangCao === 'function') ? window.__flushPendingKangCao() : false;
     const _advancedByAI = (typeof window.__onBattleClosedFromAI === 'function') ? window.__onBattleClosedFromAI() : false;
-    if (!_advancedByAI && ended && ended.hasRolledAnyDie && !opts.skipAutoAdvance) {
+    if (!_openedPendingKC && !_advancedByAI && ended && ended.hasRolledAnyDie && !opts.skipAutoAdvance) {
       if (typeof window.scheduleAutoAdvance === 'function') window.scheduleAutoAdvance();
     }
     if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
@@ -10273,6 +10351,7 @@ function _afterAllDiceRolled() {
   _battle.humanTouchedReroll = false;
   _battle.selectedDieIdx = null;
   _battle.lastRerollInfo = null;
+  if (window.__fx) window.__fx.playSfx('dice');
   if (strats.length > 0) {
     _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可點下方謀士／骰子重擲，或按「確認結果」`);
   } else {
@@ -10343,6 +10422,7 @@ function useBattleStrategist(stratIdx, isAI = false) {
     renderBattleUI();
   };
 
+  if (window.__fx) window.__fx.playSfx('dice');
   if (isAI) {
     _battle.rerollingDieIdx = dieIdx;
     _battle.banner = `${found.name}重擲骰子中…`;
@@ -10896,6 +10976,7 @@ const KC_STRAT_COLORS = {
 
 let _kcState = null;
 let _kcDragBound = false;
+let _pendingKangCaoQueue = [];
 
 function _kcBuildDotDieHTML(val) {
   const safeVal = Number.isFinite(val) && val >= 1 && val <= 6 ? val : 1;
@@ -11109,11 +11190,28 @@ function isKangCaoOpen() {
   return !!modal && modal.style.display !== 'none';
 }
 
+function hasPendingKangCao() {
+  return _pendingKangCaoQueue.length > 0;
+}
+
+function flushPendingKangCao() {
+  if (_pendingKangCaoQueue.length === 0) return false;
+  const bm = document.getElementById('battle-modal');
+  if (bm && bm.style.display !== 'none') return false;
+  if (isKangCaoOpen()) return true;
+  const next = _pendingKangCaoQueue.shift();
+  openKangCaoUI(next.reason, next.eliminatedFaction);
+  return true;
+}
+
 function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
-  // Never overlap 抗曹判定 modal on top of an active Battle modal
+  // Never overlap 抗曹判定 modal on top of an active Battle modal — queue it for right after battle closes
   const bm = document.getElementById('battle-modal');
   if (bm && bm.style.display !== 'none') {
-    if (typeof window.showToast === 'function') window.showToast('請先完成目前戰鬥，再進行抗曹判定');
+    const dup = _pendingKangCaoQueue.some((item) => item.reason === reason && item.eliminatedFaction === eliminatedFaction);
+    if (!dup) _pendingKangCaoQueue.push({ reason, eliminatedFaction });
+    if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
+    if (typeof window.showToast === 'function') window.showToast('請先完成目前戰鬥，結束後將立即進行抗曹判定');
     return;
   }
   const modal = document.getElementById('kangcao-modal');
@@ -11150,6 +11248,11 @@ function closeKangCaoUI(skipSync = false) {
   const modal = document.getElementById('kangcao-modal');
   if (modal) modal.style.display = 'none';
   _kcState = null;
+  if (skipSync) {
+    _pendingKangCaoQueue = [];
+  } else if (_pendingKangCaoQueue.length > 0 && flushPendingKangCao()) {
+    return;
+  }
   if (!skipSync && typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
   if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
 }
@@ -11254,6 +11357,17 @@ function deployKangCaoTroop(troopId, provinceId) {
   const wrapper = document.getElementById('tw-' + troopId);
   const province = document.getElementById(provinceId);
   if (!wrapper || !province) return;
+  const faction = window.__gameRef?.troopConfig?.[troopId]?.faction || _kcState?.pendingRecruitFaction || null;
+  if (typeof window.bigLogEvent === 'function') {
+    window.bigLogEvent('kangcao_commit', {
+      isTroop: true,
+      action: 'deploy',
+      troopId,
+      faction,
+      provinceId,
+      srcContent: 'content-fancao'
+    });
+  }
   if (typeof window.dropTroopOnProvince === 'function') {
     window.dropTroopOnProvince(wrapper, province, true);
     if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
@@ -11264,6 +11378,16 @@ function deployKangCaoTroop(troopId, provinceId) {
 }
 
 function healKangCaoTroop(troopId) {
+  const faction = window.__gameRef?.troopConfig?.[troopId]?.faction || _kcState?.pendingRecruitFaction || null;
+  if (typeof window.bigLogEvent === 'function') {
+    window.bigLogEvent('kangcao_commit', {
+      isTroop: true,
+      action: 'heal',
+      troopId,
+      faction,
+      srcContent: 'content-fancao'
+    });
+  }
   if (typeof window.changeTroopHp === 'function') {
     window.changeTroopHp(troopId, 1, { stopPropagation() {} });
     if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
@@ -11585,9 +11709,266 @@ function attachKangCaoGlobals() {
   window.__openKangCaoUI = openKangCaoUI;
   window.__closeKangCaoUI = closeKangCaoUI;
   window.__isKangCaoOpen = isKangCaoOpen;
+  window.__hasPendingKangCao = hasPendingKangCao;
+  window.__flushPendingKangCao = flushPendingKangCao;
   window.__getKangCaoStep = () => (_kcState ? _kcState.step : null);
   window.__getKangCaoSyncState = getKangCaoSyncState;
   window.__applyKangCaoSyncState = applyKangCaoSyncState;
+}
+
+
+/* ===== js/fx.js ===== */
+/**
+ * js/fx.js — Tactile Web Audio SFX, optional user-loaded BGM, & CSS VFX (v2.5)
+ * Zero external network calls: works 100% offline in Canvas & standalone zip.
+ * User can load their own CC-BY .mp3 BGM (e.g. Shenyang / Wuxia2) via the 🎵 button.
+ */
+
+let _audioCtx = null;
+let _sfxEnabled = true;
+let _bgmAudio = null;
+let _bgmPlaying = false;
+const SFX_KEY = '3k_sfx_enabled';
+
+try {
+  const s = localStorage.getItem(SFX_KEY);
+  if (s !== null) _sfxEnabled = s === '1';
+} catch (e) {}
+
+function _ctx() {
+  if (!_audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) _audioCtx = new AC();
+  }
+  if (_audioCtx && _audioCtx.state === 'suspended') {
+    try { _audioCtx.resume(); } catch (e) {}
+  }
+  return _audioCtx;
+}
+
+function _noiseBurst(ctx, dur, freq, q, gainVal, t0) {
+  const size = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(freq, t0);
+  filter.Q.setValueAtTime(q, t0);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gainVal, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  src.connect(filter);
+  filter.connect(g);
+  g.connect(ctx.destination);
+  src.start(t0);
+  src.stop(t0 + dur);
+}
+
+function playSfx(kind) {
+  if (!_sfxEnabled) return;
+  const ctx = _ctx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  try {
+    if (kind === 'click' || kind === 'chat') {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(kind === 'chat' ? 680 : 520, t);
+      o.frequency.exponentialRampToValueAtTime(kind === 'chat' ? 920 : 340, t + 0.06);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.08);
+    } else if (kind === 'drop') {
+      // Crisp wooden board-piece thud
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(165, t);
+      o.frequency.exponentialRampToValueAtTime(58, t + 0.11);
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.13);
+      _noiseBurst(ctx, 0.035, 900, 1.8, 0.08, t);
+    } else if (kind === 'heal') {
+      // Gentle pentatonic chime
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq, t + i * 0.06);
+        g.gain.setValueAtTime(0.001, t + i * 0.06);
+        g.gain.linearRampToValueAtTime(0.11, t + i * 0.06 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.28);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.3);
+      });
+    } else if (kind === 'diplo') {
+      // Plucked guzheng-like string interval
+      [392.0, 587.33].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, t + i * 0.07);
+        g.gain.setValueAtTime(0.14, t + i * 0.07);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.07 + 0.32);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.34);
+      });
+    } else if (kind === 'drum') {
+      // War drum / gong strike for battle start
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(118, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.38);
+      g.gain.setValueAtTime(0.36, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.44);
+      _noiseBurst(ctx, 0.09, 280, 1.2, 0.16, t);
+    } else if (kind === 'dice') {
+      // Short multi-clatter dice roll
+      for (let i = 0; i < 4; i++) {
+        _noiseBurst(ctx, 0.025, 1600 + Math.random() * 1400, 3.5, 0.12, t + i * 0.048);
+      }
+    } else if (kind === 'hit') {
+      // Metallic clash + low punch
+      _noiseBurst(ctx, 0.11, 2400, 2.2, 0.2, t);
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(190, t);
+      o.frequency.exponentialRampToValueAtTime(62, t + 0.12);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.14);
+    }
+  } catch (e) {}
+}
+
+function toggleSfx() {
+  _sfxEnabled = !_sfxEnabled;
+  try { localStorage.setItem(SFX_KEY, _sfxEnabled ? '1' : '0'); } catch (e) {}
+  updateAudioButtons();
+  if (_sfxEnabled) playSfx('click');
+}
+
+function loadLocalBgmFile(file) {
+  if (!file) return;
+  if (_bgmAudio) {
+    _bgmAudio.pause();
+    if (_bgmAudio._blobUrl) URL.revokeObjectURL(_bgmAudio._blobUrl);
+  }
+  const url = URL.createObjectURL(file);
+  _bgmAudio = new Audio(url);
+  _bgmAudio._blobUrl = url;
+  _bgmAudio.loop = true;
+  _bgmAudio.volume = 0.35;
+  _bgmAudio.play().then(() => { _bgmPlaying = true; updateAudioButtons(); }).catch(() => {});
+  if (typeof window.showToast === 'function') {
+    window.showToast(`已載入背景音樂：${file.name}`);
+  }
+}
+
+function toggleBgm() {
+  if (!_bgmAudio) {
+    const inp = document.getElementById('fx-bgm-file-input');
+    if (inp) inp.click();
+    return;
+  }
+  if (_bgmPlaying) {
+    _bgmAudio.pause();
+    _bgmPlaying = false;
+  } else {
+    _bgmAudio.play().then(() => { _bgmPlaying = true; updateAudioButtons(); }).catch(() => {});
+  }
+  updateAudioButtons();
+}
+
+function updateAudioButtons() {
+  const sfxBtn = document.getElementById('fx-sfx-btn');
+  if (sfxBtn) {
+    sfxBtn.textContent = _sfxEnabled ? '🔊 音效' : '🔇 靜音';
+    sfxBtn.classList.toggle('is-muted', !_sfxEnabled);
+  }
+  const bgmBtn = document.getElementById('fx-bgm-btn');
+  if (bgmBtn) {
+    bgmBtn.textContent = !_bgmAudio ? '🎵 載入音樂' : (_bgmPlaying ? '🎵 音樂開' : '🎵 音樂停');
+  }
+}
+
+/* ─────────────────────────── CSS Visual Effects ─────────────────────────── */
+
+function fxRipple(targetEl, color = '#fbbf24') {
+  if (!targetEl || !targetEl.getBoundingClientRect) return;
+  const r = targetEl.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return;
+  const ring = document.createElement('div');
+  ring.className = 'fx-ripple';
+  ring.style.left = (r.left + r.width / 2) + 'px';
+  ring.style.top = (r.top + r.height / 2) + 'px';
+  ring.style.borderColor = color;
+  document.body.appendChild(ring);
+  setTimeout(() => ring.remove(), 650);
+}
+
+function fxFloatText(targetEl, text, color = '#4ade80') {
+  if (!targetEl || !targetEl.getBoundingClientRect) return;
+  const r = targetEl.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'fx-float-text';
+  el.textContent = text;
+  el.style.color = color;
+  el.style.left = (r.left + r.width / 2) + 'px';
+  el.style.top = Math.max(12, r.top) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+}
+
+function fxShake(targetEl) {
+  const el = targetEl || document.querySelector('.battle-panel') || document.body;
+  if (!el) return;
+  el.classList.remove('fx-shake');
+  void el.offsetWidth;
+  el.classList.add('fx-shake');
+  setTimeout(() => el.classList.remove('fx-shake'), 380);
+}
+
+function fxFlash(color = 'rgba(239, 68, 68, 0.25)') {
+  const flash = document.createElement('div');
+  flash.className = 'fx-flash';
+  flash.style.background = color;
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 320);
+}
+
+function attachFXGlobals() {
+  window.__fx = {
+    playSfx,
+    toggleSfx,
+    toggleBgm,
+    loadLocalBgmFile,
+    ripple: fxRipple,
+    floatText: fxFloatText,
+    shake: fxShake,
+    flash: fxFlash,
+    isSfxEnabled: () => _sfxEnabled
+  };
+  window.toggleSfx = toggleSfx;
+  window.toggleBgm = toggleBgm;
+  window.loadLocalBgmFile = loadLocalBgmFile;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateAudioButtons, { once: true });
+  } else {
+    updateAudioButtons();
+  }
 }
 
 
@@ -11655,7 +12036,7 @@ function _chatRenderMessages() {
     return `
       <div class="sg-chat-msg ${cls}">
         <span class="sg-chat-sender">${_chatEscape(m.sender)}</span>
-        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text)}</span>
+        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text).replace(/\n/g, '<br>')}</span>
       </div>
     `;
   }).join('');
@@ -11692,6 +12073,9 @@ function receiveChatMessage(msg) {
     _chatRenderBadge();
   }
   _chatRenderMessages();
+  if (window.__fx && typeof window.__fx.playSfx === 'function' && msg.side !== 'local') {
+    window.__fx.playSfx('chat');
+  }
 }
 
 function sendChatText(rawText) {
@@ -11714,6 +12098,20 @@ function sendChatText(rawText) {
   const onlineActive = !!(window.__net && window.__net.conn);
   if (!onlineActive && /軍師|建議|點打|點行/.test(text)) {
     setTimeout(() => askAdvisorAI(), 150);
+  } else if (!onlineActive && _aiChatEnabled) {
+    const isEmoji = /^[\p{Extended_Pictographic}\s]{1,6}$/u.test(text);
+    const replyMap = {
+      '好棋！': ['👍', '承讓！', '多謝誇獎，且看下一著。'],
+      '快點出牌': ['🤔', '莫急，軍師正在推演！', '穩紮穩打，勿操之過急。'],
+      '承讓': ['🔥', '勝負未分，莫要大意！', '😊 且看下回分解。'],
+      '求饒': ['😂', '兵不厭詐，豈可輕饒！', '哈哈，戰場無情！']
+    };
+    const pool = replyMap[text] || (isEmoji ? ['😂', '🔥', '🤔', '👍', '😱'] : null);
+    if (pool) {
+      const reply = pool[Math.floor(Math.random() * pool.length)];
+      const aiSide = (window.__modeConfig && window.__modeConfig.anti === 'ai') ? 'anti' : 'cao';
+      setTimeout(() => aiChatSpeak(aiSide, reply), 550);
+    }
   }
 }
 
@@ -11739,7 +12137,7 @@ function showAIBubble(sender, text, side = 'advisor') {
     setTimeout(() => {
       if (!bubble.classList.contains('is-visible')) bubble.style.display = 'none';
     }, 260);
-  }, 4500);
+  }, 5500);
 }
 
 function aiChatSpeak(side, text) {
@@ -11768,25 +12166,44 @@ function askAdvisorAI() {
   }
   const side = typeof window.__sideOfPlayerTurn === 'function' ? window.__sideOfPlayerTurn() : 'cao';
   const sideZh = side === 'cao' ? '曹操方' : '反曹方';
+  const zhFn = typeof window.__zhText === 'function' ? window.__zhText : (s) => s;
+  const fmt = (a) => a ? zhFn(a.label || a.type) : '按兵不動（推進回合）';
+  const key = (a) => a ? JSON.stringify([a.type, a.faction, a.troopId, a.troopIds, a.to || a.target]) : 'pass';
+
   _advisorBusy = true;
-  receiveChatMessage({ sender: '軍師', side, text: `正為${sideZh}推演局勢中…` });
-  showAIBubble('軍師', `正為${sideZh}推演中…`, 'advisor');
+  receiveChatMessage({ sender: '軍師', side, text: `🪭 正為${sideZh}推演三策…` });
+  showAIBubble('軍師', `正為${sideZh}推演上中下三策…`, 'advisor');
   setTimeout(() => {
     try {
       const res = eng.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 8, timeBudgetMs: 2500 });
-      const zhFn = typeof window.__zhText === 'function' ? window.__zhText : (s) => s;
-      const act = res && res.bestAction;
-      let msg;
-      if (!act || act.type === 'pass') {
-        msg = `目前${sideZh}無明顯好棋，建議按兵不動或推進回合。`;
-      } else {
-        const label = zhFn(act.label || res.reasoning || act.type);
-        const reason = res.reasoning ? zhFn(res.reasoning) : '';
-        msg = `建議：${label}` + (reason && reason !== label ? `（${reason}）` : '');
-      }
-      msg = msg.slice(0, 195);
-      receiveChatMessage({ sender: '軍師', side, text: msg });
-      showAIBubble('軍師', msg, 'advisor');
+      const midAct = (res && res.bestAction) ? res.bestAction : { type: 'pass', label: '按兵不動' };
+      const legal = (typeof eng.generateLegalActions === 'function') ? eng.generateLegalActions(sim, side) : [];
+
+      // 上策（最激進）：優先揀選進攻（或大膽拉攏），並盡量避開同中策完全重複
+      const aggrPool = legal.filter((a) => a.type === 'attack' || a.type === 'diplo');
+      aggrPool.sort((a, b) => {
+        const sA = (a.type === 'attack' ? 100 : 40) + ((a.troopIds ? a.troopIds.length : 1) * 15);
+        const sB = (b.type === 'attack' ? 100 : 40) + ((b.troopIds ? b.troopIds.length : 1) * 15);
+        return sB - sA;
+      });
+      const highAct = aggrPool.find((a) => key(a) !== key(midAct)) || aggrPool[0] || midAct;
+
+      // 下策（最保守）：優先揀選徵召／部署／防守移動／按兵不動
+      const safeRank = { heal: 100, deploy: 80, move: 60, diplo: 40, pass: 20, attack: 0 };
+      const safePool = legal.slice().sort((a, b) => (safeRank[b.type] || 0) - (safeRank[a.type] || 0));
+      const lowAct = safePool.find((a) => key(a) !== key(midAct) && key(a) !== key(highAct))
+        || safePool.find((a) => key(a) !== key(midAct))
+        || { type: 'pass', label: '按兵不動（穩守）' };
+
+      const summary =
+        `🔥 上策（最激進）：${fmt(highAct)}
+` +
+        `⭐ 中策（最好）：${fmt(midAct)}
+` +
+        `🛡️ 下策（最保守）：${fmt(lowAct)}`;
+
+      receiveChatMessage({ sender: '軍師', side, text: summary.slice(0, 198) });
+      showAIBubble('軍師（三策）', `上：${fmt(highAct)}｜中：${fmt(midAct)}｜下：${fmt(lowAct)}`, 'advisor');
     } catch (err) {
       receiveChatMessage({ sender: '軍師', side, text: '推演發生錯誤，請稍後再試。' });
     } finally {
@@ -12991,6 +13408,7 @@ function attachAIGlobals() {
 /* ===== pre-net globals ===== */
 if (typeof attachBattleGlobals === "function") attachBattleGlobals();
 if (typeof attachKangCaoGlobals === "function") attachKangCaoGlobals();
+if (typeof attachFXGlobals === "function") attachFXGlobals();
 if (typeof attachChatGlobals === "function") attachChatGlobals();
 if (typeof attachAIGlobals === "function") attachAIGlobals();
 
@@ -13821,6 +14239,9 @@ if (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState)
         <input type="checkbox" id="sg-ai-chat-enabled" checked onchange="setAIChatEnabled(this.checked)">
         <span>AI 對話</span>
       </label>
+      <button class="sg-chat-mini-btn" id="fx-sfx-btn" onclick="toggleSfx()" title="開關遊戲音效">🔊 音效</button>
+      <button class="sg-chat-mini-btn" id="fx-bgm-btn" onclick="toggleBgm()" title="載入或開關本地音樂檔（支援 CC-BY MP3）">🎵 載入音樂</button>
+      <input type="file" id="fx-bgm-file-input" accept="audio/*" style="display:none" onchange="loadLocalBgmFile(this.files[0]); this.value='';">
       <button class="sg-chat-close" onclick="toggleChatDrawer()" title="收起聊天">✕</button>
     </div>
     <div class="sg-chat-messages" id="sg-chat-messages">

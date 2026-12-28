@@ -411,15 +411,8 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
 }
 /* ★ Corner dot — makes rotation AND flip visibly obvious (dot travels corners) */
 .ri-rot-layer::before{
-  content:'';
-  position:absolute;
-  top:8px; right:8px;
-  width:14px; height:14px;
-  background:rgba(255,255,255,.78);
-  border-radius:50%;
-  box-shadow:0 0 4px rgba(0,0,0,.55);
-  pointer-events:none;
-  z-index:5;
+  content:none;
+  display:none;
 }
 /* ★ Semantic colour from the widget class (front face default) */
 #round-indicator.anti-cao .ri-rot-layer{

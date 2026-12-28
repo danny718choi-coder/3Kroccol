@@ -1,5 +1,5 @@
 /**
- * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v1.38)
+ * js/ai.js — Multi-Ply Strategic Lookahead AI Engine (推演引擎) for 曹魏開國 (v2.4)
  *
  * Zero DOM dependency in core functions — safe to import & unit-test directly in Node.js.
  *
@@ -255,15 +255,16 @@ export function simulateBattleEV(atkIds, defIds, cfgMap = troopConfig, stateMap 
  */
 export function evaluateBoardState(simState) {
   const curRound = simState.round || 1;
-  const roundWeight = 1 + Math.max(0, curRound - 1) * 0.25;
+  const roundWeight = curRound === 6 ? 3.2 : (1 + Math.max(0, curRound - 1) * 0.25);
   const vp = computeCaoVP(simState);
   let score = 0;
 
   // 1. VP / Resource control (heavily weighted toward round 6)
   score += vp * 18 * roundWeight;
   // Critical rule thresholds: >= 6 triggers 抗曹判定, >= 7 grants 先手 next round!
-  if (vp >= 7) score += 26;
-  else if (vp >= 6) score -= 12; // Triggers 抗曹判定 risk without gaining 先手!
+  const neutralRemaining = Object.values(simState.diplo || {}).filter((d) => d && d.col === 'zhongli').length;
+  if (vp >= 7) score += curRound === 6 ? 60 : 26;
+  else if (vp >= 6 && curRound < 6 && neutralRemaining > 0) score -= 12; // Triggers 抗曹判定 risk without gaining 先手!
 
   // 2. Troop power & faction survival (already reflects diplomacy side via _factionSide!)
   const facPower = {};
@@ -291,7 +292,8 @@ export function evaluateBoardState(simState) {
       if (missingHp > 0) {
         const starFactor = combat >= 4 ? 2.2 : (combat >= 3 ? 1.5 : 1.0);
         const criticalBonus = s.hp <= 1 ? 6 : (s.hp === 2 ? 3 : 0);
-        score -= sign * roleMult * (missingHp * 3.8 * starFactor + criticalBonus);
+        const woundEndgameScale = curRound === 6 ? 0.45 : (curRound === 5 ? 0.8 : 1.0);
+        score -= sign * roleMult * woundEndgameScale * (missingHp * 3.8 * starFactor + criticalBonus);
       }
       facPower[f] = (facPower[f] || 0) + power;
       facHp[f] = (facHp[f] || 0) + s.hp;
@@ -378,7 +380,7 @@ export function evaluateBoardState(simState) {
 
   // 6. Emperor readiness (挾天子以令諸侯) & unused strategist reroll tempo
   if (simState.emperorReady) {
-    score += hasLiancaoAlly ? 7 : 3;
+    score += curRound === 6 ? (hasLiancaoAlly ? 2 : 0.5) : (hasLiancaoAlly ? 7 : 3);
   }
   for (const [fac, cnt] of Object.entries(simState.strategists || {})) {
     if (cnt <= 0) continue;
@@ -388,7 +390,70 @@ export function evaluateBoardState(simState) {
     score += sign * cnt * 5.5;
   }
 
+  // 7. Coordinated 2-turn follow-up threat bonus (rewards softening ONLY when another stack can reach & finish)
+  const provUnits = {};
+  for (const id in simState.troopState) {
+    const s = simState.troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || !s || s.hp <= 0 || !s.location || !s.location.startsWith('region-')) continue;
+    const uSide = _factionSide(cfg.faction, simState.diplo);
+    if (uSide === 'neutral') continue;
+    if (!provUnits[s.location]) provUnits[s.location] = { cao: [], anti: [] };
+    provUnits[s.location][uSide].push({ id, faction: cfg.faction, hp: s.hp, maxHp: s.maxHp || cfg.maxHp || s.hp, combat: s.combat || cfg.combat });
+  }
+  for (const [provId, sides] of Object.entries(provUnits)) {
+    const resVal = PROVINCE_RESOURCES[provId] || 1;
+    for (const defSide of ['cao', 'anti']) {
+      const defs = sides[defSide];
+      if (!defs || defs.length === 0) continue;
+      const oppSide = defSide === 'cao' ? 'anti' : 'cao';
+      if (sides[oppSide] && sides[oppSide].length > 0) continue; // already contested
+      const wounded = defs.some((u) => u.hp < u.maxHp);
+      if (!wounded) continue;
+      const defHp = defs.reduce((sum, u) => sum + u.hp, 0);
+      const defPwr = defs.reduce((sum, u) => sum + u.hp * u.combat, 0);
+      const followUp = _countFollowUpStacks(provId, oppSide, simState.troopState, simState.diplo, simState.emperorReady);
+      if (followUp.count <= 0) continue;
+      const killReady = (followUp.maxPower >= defPwr * 0.75 || followUp.maxHp >= defHp) && defHp <= 3;
+      const bonus = killReady ? (7 + resVal * 3) : (followUp.maxPower >= defPwr * 0.55 ? (3 + resVal * 1.5) : 0);
+      if (bonus > 0) {
+        score += (oppSide === 'cao' ? bonus : -bonus);
+      }
+    }
+  }
+
   return score;
+}
+
+/**
+ * Counts distinct friendly stacks (province+faction) that can legally reach `provId` for a follow-up strike.
+ */
+function _countFollowUpStacks(provId, atkSide, troopState, diplo, emperorReady) {
+  const stacks = {};
+  for (const id in troopState) {
+    const s = troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || !s || s.hp <= 0 || !s.location || !s.location.startsWith('region-')) continue;
+    if (s.location === provId) continue;
+    if (_factionSide(cfg.faction, diplo) !== atkSide) continue;
+    const isAllied = cfg.faction !== 'caocao' && diplo[cfg.faction]?.col === 'liancao';
+    if (isAllied && !emperorReady) continue;
+    const key = `${s.location}|${cfg.faction}`;
+    if (!stacks[key]) stacks[key] = { prov: s.location, faction: cfg.faction, power: 0, hp: 0 };
+    const c = s.combat || cfg.combat;
+    stacks[key].power += s.hp * c;
+    stacks[key].hp += s.hp;
+  }
+  let count = 0, maxPower = 0, maxHp = 0;
+  for (const st of Object.values(stacks)) {
+    const reach = _getReachableProvinces(st.prov, st.faction, troopState, diplo);
+    if (reach.includes(provId)) {
+      count++;
+      if (st.power > maxPower) maxPower = st.power;
+      if (st.hp > maxHp) maxHp = st.hp;
+    }
+  }
+  return { count, maxPower, maxHp };
 }
 
 function _strictAlignment(faction, diplo) {
@@ -536,7 +601,12 @@ export function generateLegalActions(simState, side) {
           const ev = simulateBattleEV(groupIds, defIds, troopConfig, troopState, 100, { atkStrats, defStrats });
           // Keep meaningful attrition raids (e.g. >= 25% chance to deal >= 2 dmg forcing heal!)
           // Only prune hopeless attacks that neither win nor disrupt tempo.
-          if (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16) continue;
+          if ((ev.atkWinRate < 0.06 && ev.probDefDmg2Plus < 0.25 && ev.expectedAtkHpLost >= ev.expectedDefHpLost * 1.1) || (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16)) continue;
+          const followUp = (ev.atkWinRate < ev.defWinRate && ev.probDefDmg2Plus >= 0.25)
+            ? _countFollowUpStacks(dst, side, troopState, diplo, simState.emperorReady)
+            : { count: 0 };
+          // Only count follow-up if a DIFFERENT stack (not the raiding faction+province) can reach dst
+          const hasOtherFollowUp = followUp.count >= 2;
           actions.push({
             type: 'attack',
             faction: stack.faction,
@@ -545,10 +615,23 @@ export function generateLegalActions(simState, side) {
             troopIds: [...groupIds],
             defIds,
             ev,
-            label: `出征 ${stack.prov} → ${dst}（勝率 ${Math.round(ev.atkWinRate * 100)}%／重創率 ${Math.round(ev.probDefDmg2Plus * 100)}%）`
+            followUpReady: hasOtherFollowUp,
+            label: `出征 ${stack.prov} → ${dst}（勝率 ${Math.round(ev.atkWinRate * 100)}%／重創率 ${Math.round(ev.probDefDmg2Plus * 100)}%${hasOtherFollowUp ? '／可接應補刀' : ''}）`
           });
         } else if (PROVINCE_RESOURCES[dst] > 0 && dstCtrl === null) {
           // Capture truly empty VP province (do not enter neutral-held provinces)!
+          // In Round 6 endgame, also allow splitting 1 troop from a 2+ stack to snatch an empty VP city while holding origin!
+          const curR = simState.round || 1;
+          if (curR === 6 && groupIds.length >= 2 && (PROVINCE_RESOURCES[stack.prov] || 0) > 0) {
+            actions.push({
+              type: 'move',
+              faction: stack.faction,
+              from: stack.prov,
+              to: dst,
+              troopIds: [groupIds[groupIds.length - 1]],
+              label: `殘局分兵佔領 ${stack.prov} → ${dst}（+${PROVINCE_RESOURCES[dst]}資源）`
+            });
+          }
           actions.push({
             type: 'move',
             faction: stack.faction,
@@ -744,10 +827,25 @@ export function buildStrategicPlan(simState, side = 'cao', opts = {}) {
   return { side, round: curRound, thisRound, nextRound, rounds, primaryLine, summary };
 }
 
+/**
+ * Risk-aware adjustment (Expectiminimax spirit) for dice battles:
+ *  - When leading: penalize high-variance coin flips (avoid throwing away a winning position).
+ *  - When trailing: modestly reward comeback upside on contested battles.
+ */
+export function computeBattleRiskAdjustment(ev, isLeading, isTrailing) {
+  if (!ev) return 0;
+  const pWin = Math.max(0, Math.min(1, ev.atkWinRate || 0));
+  const pLose = Math.max(0, Math.min(1, ev.defWinRate || 0));
+  const variance = pWin * pLose; // max 0.25 at 50/50 coin flip
+  if (isLeading) return -variance * 10; // up to -2.5 penalty for a pure 50/50 gamble
+  if (isTrailing && pWin >= 0.25 && pWin <= 0.70) return variance * 6; // up to +1.5 comeback incentive
+  return 0;
+}
+
 export function searchBestAction(simState, side = 'cao', opts = {}) {
-  const maxDepth = opts.maxDepth || 3;
-  const beamWidth = opts.beamWidth || 8;
-  const timeBudgetMs = opts.timeBudgetMs || 1800;
+  const maxDepth = opts.maxDepth || 5;
+  const beamWidth = opts.beamWidth || 14;
+  const timeBudgetMs = opts.timeBudgetMs || 8000;
   const deadline = Date.now() + timeBudgetMs;
   const maximizing = side === 'cao';
   let nodes = 0;
@@ -806,9 +904,18 @@ export function searchBestAction(simState, side = 'cao', opts = {}) {
   for (let d = 1; d <= maxDepth; d++) {
     if (Date.now() > deadline && d > 1) break;
     const nextSide = side === 'cao' ? 'anti' : 'cao';
+    const baseBoardScore = evaluateBoardState(simState);
+    const sideAdvantage = side === 'cao' ? baseBoardScore : -baseBoardScore;
+    const isLeading = sideAdvantage > 3.5;
+    const isTrailing = sideAdvantage < -3.5;
+
     const evaluated = [];
     for (const a of rootActions) {
-      const val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
+      let val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
+      if (a.type === 'attack' && a.ev) {
+        const adj = computeBattleRiskAdjustment(a.ev, isLeading, isTrailing);
+        val += side === 'cao' ? adj : -adj;
+      }
       evaluated.push({ action: a, score: val });
       if (Date.now() > deadline && d > 1) break;
     }
