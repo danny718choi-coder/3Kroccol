@@ -234,7 +234,7 @@ window.__onBattleClosedFromAI = function(){
     _aiAttackPendingAdvance = false;
     aiAwaitingAdvance = false;
     if(typeof gameOver !== 'undefined' && gameOver) return true;
-    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return true;
+    if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return true;
     advanceRoundState(false);
     return true;
   }
@@ -1427,10 +1427,12 @@ function aiExecuteLookaheadAction(action){
   if(typeof window.__aiChatSpeak === 'function'){
     const _side = sideOfPlayerTurn();
     const _quips = action.type === 'attack'
-      ? [`出兵！${aiLastActionText}`, `趁虛而入：${aiLastActionText}`]
+      ? [`🔥 出兵！${aiLastActionText}`, `⚔️ 趁虛而入：${aiLastActionText}`, `休走！${aiLastActionText}`]
       : (action.type === 'diplo'
-        ? [`謀略拉攏：${aiLastActionText}`, `合縱連橫：${aiLastActionText}`]
-        : [`${aiLastActionText}`]);
+        ? [`🤔 謀略拉攏：${aiLastActionText}`, `👍 合縱連橫：${aiLastActionText}`]
+        : (action.type === 'heal'
+          ? [`🛡️ 整軍備戰：${aiLastActionText}`, `👍 ${aiLastActionText}`]
+          : [`${aiLastActionText}`]));
     const _msg = _quips[Math.floor(Math.random() * _quips.length)];
     window.__aiChatSpeak(_side, _msg);
   }
@@ -1444,6 +1446,7 @@ function aiExecuteLookaheadAction(action){
     destArea.appendChild(piece);
     piece.classList.add('flipped');
     if(typeof updateDiploHeights === 'function') updateDiploHeights();
+    if(window.__fx){ window.__fx.playSfx('diplo'); window.__fx.ripple(piece, '#fbbf24'); }
     if(typeof bigLogEvent === 'function'){
       bigLogEvent('diplo_move', { faction: action.faction, from: fromArea, to: destId, side: sideOfPlayerTurn() });
     }
@@ -1463,6 +1466,7 @@ function aiExecuteLookaheadAction(action){
     const p = document.getElementById(action.target);
     if(!w || !p) return false;
     dropTroopOnProvince(w, p, true);
+    if(window.__fx){ window.__fx.playSfx('drop'); window.__fx.ripple(p, '#fbbf24'); }
     cancelAutoAdvance(); // prevent dropTroopOnProvince's 800ms timer from double-advancing
     advanceRoundState();
     return true;
@@ -2485,14 +2489,14 @@ let currentRound=1;let stateIndex=0;
 let autoAdvanceTimer = null;
 function scheduleAutoAdvance(){
   if(!gameStarted || gameOver) return;   // no auto-advance before game start / after game over
-  if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return; // 抗曹判定 NEVER advances turn!
+  if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return; // 抗曹判定 NEVER advances turn!
   if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
   autoAdvanceTimer = setTimeout(()=>{
     autoAdvanceTimer = null;
     // Never auto-advance while a battle, 抗曹判定, or pending 抗曹 roll is active!
     if(gameOver) return;
     if(typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
-    if(typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) return;
+    if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return;
     advanceRoundState(true);
   }, 800);
 }
@@ -3131,6 +3135,11 @@ function changeTroopHp(id,amount,e){
   pushUndoSnapshot(amount>0?'徵召 +1兵力':'戰損 -1兵力');
   st.hp=newHp;
   updateTroopRotation(id);
+  if(window.__fx){
+    const _w = document.getElementById('tw-' + id);
+    if(amount > 0){ window.__fx.playSfx('heal'); window.__fx.floatText(_w, '+1 兵力', '#4ade80'); }
+    else { window.__fx.playSfx('hit'); window.__fx.floatText(_w, '-1', '#f87171'); }
+  }
   if(newHp === 0){
     moveTroopToRecovery(id);
   } else if(amount > 0){
@@ -3146,11 +3155,15 @@ function changeTroopHp(id,amount,e){
   scheduleAutoSave();
 }
 
+function getRecoveryRound(round){
+  return ((round - 1 + 2) % 6) + 1;
+}
+
 function moveTroopToRecovery(id){
   const st=troopState[id];
   const faction=troopConfig[id].faction;
   const sourceProvince=st.location;
-  const recoveryRound=Math.min(currentRound+2,6);
+  const recoveryRound=getRecoveryRound(currentRound);
   st.location='recovering';
   const wrapper=document.getElementById('tw-'+id);
   if(wrapper) wrapper.style.display='none';
@@ -5539,7 +5552,7 @@ document.addEventListener('click', function(e){
     const r = orig.apply(this, arguments);
     bigLogEvent('troop_recovery_start', {
       troopId: id, faction: troopConfig[id].faction,
-      from: src, recoversRound: Math.min(currentRound + 2, 6)
+      from: src, recoversRound: getRecoveryRound(currentRound)
     });
     return r;
   };

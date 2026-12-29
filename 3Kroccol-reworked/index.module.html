@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v2.4.1</title>
+<title>曹魏開國 - 遊戲追蹤器 v2.6</title>
 <!-- __INLINE_CSS__ -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -733,6 +733,9 @@
         <input type="checkbox" id="sg-ai-chat-enabled" checked onchange="setAIChatEnabled(this.checked)">
         <span>AI 對話</span>
       </label>
+      <button class="sg-chat-mini-btn" id="fx-sfx-btn" onclick="toggleSfx()" title="開關遊戲音效">🔊 音效</button>
+      <button class="sg-chat-mini-btn" id="fx-bgm-btn" onclick="toggleBgm()" title="載入或開關本地音樂檔（支援 CC-BY MP3）">🎵 載入音樂</button>
+      <input type="file" id="fx-bgm-file-input" accept="audio/*" style="display:none" onchange="loadLocalBgmFile(this.files[0]); this.value='';">
       <button class="sg-chat-close" onclick="toggleChatDrawer()" title="收起聊天">✕</button>
     </div>
     <div class="sg-chat-messages" id="sg-chat-messages">

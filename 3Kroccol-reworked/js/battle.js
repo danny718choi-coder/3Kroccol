@@ -321,6 +321,7 @@ export function openBattleUI(pending) {
     _bindBattlePanelDrag();
   }
   document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = 'hidden'; });
+  if (window.__fx) { window.__fx.playSfx('drum'); window.__fx.flash('rgba(239,68,68,0.22)'); window.__fx.shake(modal?.querySelector('.battle-panel')); }
   if (typeof window.scheduleAICheck === 'function') {
     setTimeout(() => window.scheduleAICheck(), 450);
   }
@@ -344,8 +345,9 @@ export function closeBattleUI(opts = {}) {
     if (typeof window.recalcVP === 'function') window.recalcVP();
     if (typeof window.updateIndicator === 'function') window.updateIndicator();
     if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+    const _openedPendingKC = (typeof window.__flushPendingKangCao === 'function') ? window.__flushPendingKangCao() : false;
     const _advancedByAI = (typeof window.__onBattleClosedFromAI === 'function') ? window.__onBattleClosedFromAI() : false;
-    if (!_advancedByAI && ended && ended.hasRolledAnyDie && !opts.skipAutoAdvance) {
+    if (!_openedPendingKC && !_advancedByAI && ended && ended.hasRolledAnyDie && !opts.skipAutoAdvance) {
       if (typeof window.scheduleAutoAdvance === 'function') window.scheduleAutoAdvance();
     }
     if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
@@ -460,6 +462,7 @@ function _afterAllDiceRolled() {
   _battle.humanTouchedReroll = false;
   _battle.selectedDieIdx = null;
   _battle.lastRerollInfo = null;
+  if (window.__fx) window.__fx.playSfx('dice');
   if (strats.length > 0) {
     _setBanner(cfg.faction, `擲出 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可點下方謀士／骰子重擲，或按「確認結果」`);
   } else {
@@ -530,6 +533,7 @@ export function useBattleStrategist(stratIdx, isAI = false) {
     renderBattleUI();
   };
 
+  if (window.__fx) window.__fx.playSfx('dice');
   if (isAI) {
     _battle.rerollingDieIdx = dieIdx;
     _battle.banner = `${found.name}重擲骰子中…`;

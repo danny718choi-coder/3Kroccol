@@ -61,7 +61,7 @@ function _chatRenderMessages() {
     return `
       <div class="sg-chat-msg ${cls}">
         <span class="sg-chat-sender">${_chatEscape(m.sender)}</span>
-        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text)}</span>
+        <span class="sg-chat-text ${isEmojiOnly ? 'is-emoji' : ''}">${_chatEscape(m.text).replace(/\n/g, '<br>')}</span>
       </div>
     `;
   }).join('');
@@ -98,6 +98,9 @@ export function receiveChatMessage(msg) {
     _chatRenderBadge();
   }
   _chatRenderMessages();
+  if (window.__fx && typeof window.__fx.playSfx === 'function' && msg.side !== 'local') {
+    window.__fx.playSfx('chat');
+  }
 }
 
 export function sendChatText(rawText) {
@@ -120,6 +123,20 @@ export function sendChatText(rawText) {
   const onlineActive = !!(window.__net && window.__net.conn);
   if (!onlineActive && /軍師|建議|點打|點行/.test(text)) {
     setTimeout(() => askAdvisorAI(), 150);
+  } else if (!onlineActive && _aiChatEnabled) {
+    const isEmoji = /^[\p{Extended_Pictographic}\s]{1,6}$/u.test(text);
+    const replyMap = {
+      '好棋！': ['👍', '承讓！', '多謝誇獎，且看下一著。'],
+      '快點出牌': ['🤔', '莫急，軍師正在推演！', '穩紮穩打，勿操之過急。'],
+      '承讓': ['🔥', '勝負未分，莫要大意！', '😊 且看下回分解。'],
+      '求饒': ['😂', '兵不厭詐，豈可輕饒！', '哈哈，戰場無情！']
+    };
+    const pool = replyMap[text] || (isEmoji ? ['😂', '🔥', '🤔', '👍', '😱'] : null);
+    if (pool) {
+      const reply = pool[Math.floor(Math.random() * pool.length)];
+      const aiSide = (window.__modeConfig && window.__modeConfig.anti === 'ai') ? 'anti' : 'cao';
+      setTimeout(() => aiChatSpeak(aiSide, reply), 550);
+    }
   }
 }
 
@@ -145,7 +162,7 @@ export function showAIBubble(sender, text, side = 'advisor') {
     setTimeout(() => {
       if (!bubble.classList.contains('is-visible')) bubble.style.display = 'none';
     }, 260);
-  }, 4500);
+  }, 5500);
 }
 
 export function aiChatSpeak(side, text) {
@@ -174,25 +191,44 @@ export function askAdvisorAI() {
   }
   const side = typeof window.__sideOfPlayerTurn === 'function' ? window.__sideOfPlayerTurn() : 'cao';
   const sideZh = side === 'cao' ? '曹操方' : '反曹方';
+  const zhFn = typeof window.__zhText === 'function' ? window.__zhText : (s) => s;
+  const fmt = (a) => a ? zhFn(a.label || a.type) : '按兵不動（推進回合）';
+  const key = (a) => a ? JSON.stringify([a.type, a.faction, a.troopId, a.troopIds, a.to || a.target]) : 'pass';
+
   _advisorBusy = true;
-  receiveChatMessage({ sender: '軍師', side, text: `正為${sideZh}推演局勢中…` });
-  showAIBubble('軍師', `正為${sideZh}推演中…`, 'advisor');
+  receiveChatMessage({ sender: '軍師', side, text: `🪭 正為${sideZh}推演三策…` });
+  showAIBubble('軍師', `正為${sideZh}推演上中下三策…`, 'advisor');
   setTimeout(() => {
     try {
       const res = eng.searchBestAction(sim, side, { maxDepth: 3, beamWidth: 8, timeBudgetMs: 2500 });
-      const zhFn = typeof window.__zhText === 'function' ? window.__zhText : (s) => s;
-      const act = res && res.bestAction;
-      let msg;
-      if (!act || act.type === 'pass') {
-        msg = `目前${sideZh}無明顯好棋，建議按兵不動或推進回合。`;
-      } else {
-        const label = zhFn(act.label || res.reasoning || act.type);
-        const reason = res.reasoning ? zhFn(res.reasoning) : '';
-        msg = `建議：${label}` + (reason && reason !== label ? `（${reason}）` : '');
-      }
-      msg = msg.slice(0, 195);
-      receiveChatMessage({ sender: '軍師', side, text: msg });
-      showAIBubble('軍師', msg, 'advisor');
+      const midAct = (res && res.bestAction) ? res.bestAction : { type: 'pass', label: '按兵不動' };
+      const legal = (typeof eng.generateLegalActions === 'function') ? eng.generateLegalActions(sim, side) : [];
+
+      // 上策（最激進）：優先揀選進攻（或大膽拉攏），並盡量避開同中策完全重複
+      const aggrPool = legal.filter((a) => a.type === 'attack' || a.type === 'diplo');
+      aggrPool.sort((a, b) => {
+        const sA = (a.type === 'attack' ? 100 : 40) + ((a.troopIds ? a.troopIds.length : 1) * 15);
+        const sB = (b.type === 'attack' ? 100 : 40) + ((b.troopIds ? b.troopIds.length : 1) * 15);
+        return sB - sA;
+      });
+      const highAct = aggrPool.find((a) => key(a) !== key(midAct)) || aggrPool[0] || midAct;
+
+      // 下策（最保守）：優先揀選徵召／部署／防守移動／按兵不動
+      const safeRank = { heal: 100, deploy: 80, move: 60, diplo: 40, pass: 20, attack: 0 };
+      const safePool = legal.slice().sort((a, b) => (safeRank[b.type] || 0) - (safeRank[a.type] || 0));
+      const lowAct = safePool.find((a) => key(a) !== key(midAct) && key(a) !== key(highAct))
+        || safePool.find((a) => key(a) !== key(midAct))
+        || { type: 'pass', label: '按兵不動（穩守）' };
+
+      const summary =
+        `🔥 上策（最激進）：${fmt(highAct)}
+` +
+        `⭐ 中策（最好）：${fmt(midAct)}
+` +
+        `🛡️ 下策（最保守）：${fmt(lowAct)}`;
+
+      receiveChatMessage({ sender: '軍師', side, text: summary.slice(0, 198) });
+      showAIBubble('軍師（三策）', `上：${fmt(highAct)}｜中：${fmt(midAct)}｜下：${fmt(lowAct)}`, 'advisor');
     } catch (err) {
       receiveChatMessage({ sender: '軍師', side, text: '推演發生錯誤，請稍後再試。' });
     } finally {

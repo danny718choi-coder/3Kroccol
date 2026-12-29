@@ -369,11 +369,14 @@ export function evaluateBoardState(simState) {
     const effectiveThreat = Math.max(maxAdjEnemy, sumAdjEnemy * 0.65);
     const losesFirstTurn = (ctrl === 'cao' && vp >= 7 && vp - resVal < 7);
     const isHighRisk = resVal >= 2 || dirCount >= 2 || losesFirstTurn;
-    if (isHighRisk && effectiveThreat >= 8 && defPwr < effectiveThreat * 0.6) {
+    const threatThresh = (defPwr === 0 && resVal >= 2) ? 4 : 8;
+    if (isHighRisk && effectiveThreat >= threatThresh && defPwr < effectiveThreat * 0.6) {
       const sign = ctrl === 'cao' ? -1 : 1;
-      const cap = (resVal >= 2 || losesFirstTurn) ? 22 : 14;
-      const mult = (resVal >= 2 || losesFirstTurn) ? 0.7 : 0.45;
-      const gapPenalty = Math.min(cap, (effectiveThreat - defPwr) * mult);
+      const roundScale = Math.min(1.5, 0.85 + curRound * 0.1);
+      const cap = ((resVal >= 2 || losesFirstTurn) ? 44 : 16) * roundScale;
+      const mult = (resVal >= 2 || losesFirstTurn) ? 1.15 : 0.5;
+      const emptyBonus = (defPwr === 0 && resVal >= 2) ? 14 : 0;
+      const gapPenalty = Math.min(cap, (effectiveThreat - defPwr) * mult + emptyBonus);
       score += sign * gapPenalty;
     }
   }
@@ -418,6 +421,30 @@ export function evaluateBoardState(simState) {
       const bonus = killReady ? (7 + resVal * 3) : (followUp.maxPower >= defPwr * 0.55 ? (3 + resVal * 1.5) : 0);
       if (bonus > 0) {
         score += (oppSide === 'cao' ? bonus : -bonus);
+      }
+    }
+  }
+
+  // 8. Counter-kill vulnerability penalty: penalize leaving battered stacks (hp<=2 or wounded<=3) exposed to wipeout
+  for (const [provId, sides] of Object.entries(provUnits)) {
+    const resVal = PROVINCE_RESOURCES[provId] || 1;
+    for (const defSide of ['cao', 'anti']) {
+      const defs = sides[defSide];
+      if (!defs || defs.length === 0) continue;
+      const oppSide = defSide === 'cao' ? 'anti' : 'cao';
+      if (sides[oppSide] && sides[oppSide].length > 0) continue;
+      const defHp = defs.reduce((sum, u) => sum + u.hp, 0);
+      const anyWounded = defs.some((u) => u.hp < u.maxHp);
+      if (!(defHp <= 2 || (anyWounded && defHp <= 3))) continue;
+      const defPwr = defs.reduce((sum, u) => sum + u.hp * u.combat, 0);
+      let maxAdjOpp = 0;
+      for (const adj of (PROVINCE_ADJ[provId] || [])) {
+        const op = (provPower[adj] && provPower[adj][oppSide]) || 0;
+        if (op > maxAdjOpp) maxAdjOpp = op;
+      }
+      if (maxAdjOpp >= Math.max(8, defPwr * 1.15)) {
+        const vulnPenalty = (defHp <= 2 ? 10 : 6) + resVal * 2.5;
+        score += (defSide === 'cao' ? -vulnPenalty : vulnPenalty);
       }
     }
   }

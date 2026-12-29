@@ -58,6 +58,7 @@ const KC_STRAT_COLORS = {
 
 let _kcState = null;
 let _kcDragBound = false;
+let _pendingKangCaoQueue = [];
 
 function _kcBuildDotDieHTML(val) {
   const safeVal = Number.isFinite(val) && val >= 1 && val <= 6 ? val : 1;
@@ -271,11 +272,28 @@ export function isKangCaoOpen() {
   return !!modal && modal.style.display !== 'none';
 }
 
+export function hasPendingKangCao() {
+  return _pendingKangCaoQueue.length > 0;
+}
+
+export function flushPendingKangCao() {
+  if (_pendingKangCaoQueue.length === 0) return false;
+  const bm = document.getElementById('battle-modal');
+  if (bm && bm.style.display !== 'none') return false;
+  if (isKangCaoOpen()) return true;
+  const next = _pendingKangCaoQueue.shift();
+  openKangCaoUI(next.reason, next.eliminatedFaction);
+  return true;
+}
+
 export function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
-  // Never overlap 抗曹判定 modal on top of an active Battle modal
+  // Never overlap 抗曹判定 modal on top of an active Battle modal — queue it for right after battle closes
   const bm = document.getElementById('battle-modal');
   if (bm && bm.style.display !== 'none') {
-    if (typeof window.showToast === 'function') window.showToast('請先完成目前戰鬥，再進行抗曹判定');
+    const dup = _pendingKangCaoQueue.some((item) => item.reason === reason && item.eliminatedFaction === eliminatedFaction);
+    if (!dup) _pendingKangCaoQueue.push({ reason, eliminatedFaction });
+    if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
+    if (typeof window.showToast === 'function') window.showToast('請先完成目前戰鬥，結束後將立即進行抗曹判定');
     return;
   }
   const modal = document.getElementById('kangcao-modal');
@@ -312,6 +330,11 @@ export function closeKangCaoUI(skipSync = false) {
   const modal = document.getElementById('kangcao-modal');
   if (modal) modal.style.display = 'none';
   _kcState = null;
+  if (skipSync) {
+    _pendingKangCaoQueue = [];
+  } else if (_pendingKangCaoQueue.length > 0 && flushPendingKangCao()) {
+    return;
+  }
   if (!skipSync && typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
   if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
 }
@@ -416,6 +439,17 @@ export function deployKangCaoTroop(troopId, provinceId) {
   const wrapper = document.getElementById('tw-' + troopId);
   const province = document.getElementById(provinceId);
   if (!wrapper || !province) return;
+  const faction = window.__gameRef?.troopConfig?.[troopId]?.faction || _kcState?.pendingRecruitFaction || null;
+  if (typeof window.bigLogEvent === 'function') {
+    window.bigLogEvent('kangcao_commit', {
+      isTroop: true,
+      action: 'deploy',
+      troopId,
+      faction,
+      provinceId,
+      srcContent: 'content-fancao'
+    });
+  }
   if (typeof window.dropTroopOnProvince === 'function') {
     window.dropTroopOnProvince(wrapper, province, true);
     if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
@@ -426,6 +460,16 @@ export function deployKangCaoTroop(troopId, provinceId) {
 }
 
 export function healKangCaoTroop(troopId) {
+  const faction = window.__gameRef?.troopConfig?.[troopId]?.faction || _kcState?.pendingRecruitFaction || null;
+  if (typeof window.bigLogEvent === 'function') {
+    window.bigLogEvent('kangcao_commit', {
+      isTroop: true,
+      action: 'heal',
+      troopId,
+      faction,
+      srcContent: 'content-fancao'
+    });
+  }
   if (typeof window.changeTroopHp === 'function') {
     window.changeTroopHp(troopId, 1, { stopPropagation() {} });
     if (typeof window.cancelAutoAdvance === 'function') window.cancelAutoAdvance();
@@ -747,6 +791,8 @@ export function attachKangCaoGlobals() {
   window.__openKangCaoUI = openKangCaoUI;
   window.__closeKangCaoUI = closeKangCaoUI;
   window.__isKangCaoOpen = isKangCaoOpen;
+  window.__hasPendingKangCao = hasPendingKangCao;
+  window.__flushPendingKangCao = flushPendingKangCao;
   window.__getKangCaoStep = () => (_kcState ? _kcState.step : null);
   window.__getKangCaoSyncState = getKangCaoSyncState;
   window.__applyKangCaoSyncState = applyKangCaoSyncState;
