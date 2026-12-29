@@ -217,6 +217,7 @@ function _advanceBattleTurn() {
   _battle.remainingDamage = 0;
   _battle.rolledHits = 0;
   _battle.damagedThisStrike = {};
+  _battle._retreatArmed = false;
 
   const owner = _sideOwnerLabel(next.role === 'defender' ? _battle.defenderFaction : _battle.attackerFaction);
   if (next.eligible.length === 1) {
@@ -355,16 +356,25 @@ export function closeBattleUI(opts = {}) {
 }
 
 export function handleBattleRetreat() {
-  if (!_battle) return;
-  if (_battle.hasRolledAnyDie) {
-    if (typeof window.showToast === 'function') window.showToast('戰鬥已經開始，無法提前撤退！');
+  if (!_battle || _battle.step === 'done') return;
+  if (!_battle._retreatArmed) {
+    _battle._retreatArmed = true;
+    renderBattleUI();
     return;
   }
+  _battle._retreatArmed = false;
   const modal = document.getElementById('battle-modal');
   if (modal) modal.style.display = 'none';
+  document.querySelectorAll('.retreat-btn').forEach((b) => { b.style.visibility = ''; });
   _battle = null;
   if (typeof window.retreatInvaders === 'function') {
     window.retreatInvaders();
+  }
+  if (typeof window.recalcVP === 'function') window.recalcVP();
+  if (typeof window.updateIndicator === 'function') window.updateIndicator();
+  if (typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+  if (window.__net && window.__net.isHost && !window.__net.applyingRemote && typeof window.__net.scheduleBroadcast === 'function') {
+    window.__net.scheduleBroadcast();
   }
 }
 
@@ -484,8 +494,11 @@ export function selectBattleDieForReroll(idx) {
 export function useBattleStrategist(stratIdx, isAI = false) {
   if (!_battle || _battle.step !== 'reroll_or_confirm') return;
   if (_battle.selectedDieIdx === null) {
-    if (typeof window.showToast === 'function') window.showToast('請先點選一顆要重擲的骰子');
-    return;
+    const strikerId = _battle.activeStrikerId;
+    const cfg = strikerId && window.__gameRef && window.__gameRef.troopConfig ? window.__gameRef.troopConfig[strikerId] : null;
+    const combat = (strikerId && window.__gameRef.troopState[strikerId] && window.__gameRef.troopState[strikerId].combat) || (cfg ? cfg.combat : 3);
+    const missIdx = _battle.dice.findIndex((v) => v !== null && v > combat);
+    _battle.selectedDieIdx = missIdx >= 0 ? missIdx : 0;
   }
   const strats = _getAvailableStrategists();
   const found = strats.find((s) => s.idx === stratIdx);
@@ -503,7 +516,9 @@ export function useBattleStrategist(stratIdx, isAI = false) {
   const finalizeReroll = () => {
     if (!_battle || _battle.step !== 'reroll_or_confirm') return;
     _battle.rerollingDieIdx = null;
-    const newVal = Math.floor(Math.random() * 6) + 1;
+    const newVal = (_battle.dice[dieIdx] !== null && _battle.dice[dieIdx] !== undefined)
+      ? _battle.dice[dieIdx]
+      : (Math.floor(Math.random() * 6) + 1);
     _battle.dice[dieIdx] = newVal;
     _battle.selectedDieIdx = null;
 
@@ -536,14 +551,23 @@ export function useBattleStrategist(stratIdx, isAI = false) {
     }
   };
 
-  if (window.__fx) window.__fx.playSfx('dice');
+  if (window.__fx) {
+    window.__fx.playSfx('reroll');
+    const _dieBtns = document.querySelectorAll('#battle-dice-area .battle-die-big');
+    const _srcBtn = document.querySelector(`#battle-strat-area .battle-strat-tile[data-faction="${found.faction}"]`) || found.el;
+    if (window.__fx.lightArc && _dieBtns[dieIdx]) {
+      window.__fx.lightArc(_srcBtn, _dieBtns[dieIdx], '#fbbf24');
+    }
+  }
   if (isAI) {
     _battle.rerollingDieIdx = dieIdx;
     _battle.banner = `${found.name}重擲骰子中…`;
     renderBattleUI();
-    setTimeout(finalizeReroll, 700);
+    _flickerBattleDice([dieIdx], finalizeReroll);
   } else {
-    finalizeReroll();
+    _battle.rerollingDieIdx = dieIdx;
+    renderBattleUI();
+    _flickerBattleDice([dieIdx], finalizeReroll);
   }
 }
 
@@ -653,6 +677,12 @@ export function applyBattleDamageTo(troopId) {
   const validTargets = getHighestHpTargets(enemyIds, troopState);
   if (!validTargets.includes(troopId)) return;
 
+  // Play slash-split inside battle modal if this hit eliminates the troop
+  if (troopState[troopId] && troopState[troopId].hp === 1 && window.__fx && window.__fx.slashSplit) {
+    const _stage = document.querySelector(`.battle-piece-slot[data-troop-id="${troopId}"] .battle-piece-stage`)
+      || document.querySelector(`.battle-piece-slot[data-troop="${troopId}"]`);
+    if (_stage) window.__fx.slashSplit(_stage);
+  }
   // Apply 1 damage using the game's existing HP mutator so map + recovery stay synced
   if (typeof window.changeTroopHp === 'function') {
     window.changeTroopHp(troopId, -1, { stopPropagation: () => {} });
@@ -817,25 +847,39 @@ export function renderBattleUI() {
     }
   }
 
-  // Bottom strategist bar is now directly clickable underneath the panel — no duplicate buttons.
+  // Render available strategists at the same size as battle dice, clickable directly inside Battle UI.
   if (stratArea) {
-    if (_battle.step === 'reroll_or_confirm' && _getAvailableStrategists().length > 0) {
-      stratArea.innerHTML = `<span class="battle-bottom-hint">↓ 可直接翻開下方謀士重擲單顆骰子</span>`;
+    const avail = _battle.step === 'reroll_or_confirm' ? _getAvailableStrategists() : [];
+    if (avail.length > 0) {
+      stratArea.innerHTML = avail.map((s) => {
+        const outer = s.el && s.el.style ? (s.el.style.getPropertyValue('--s-outer') || '') : '';
+        const inner = s.el && s.el.style ? (s.el.style.getPropertyValue('--s-inner') || '') : '';
+        const border = s.el && s.el.style ? (s.el.style.getPropertyValue('--s-border') || '') : '';
+        const inlineStyle = (outer || inner || border)
+          ? ` style="--s-outer:${outer || '#334155'};--s-inner:${inner || '#475569'};--s-border:${border || '#94a3b8'}"`
+          : '';
+        const chars = Array.from(s.name).map((ch) => `<span>${ch}</span>`).join('');
+        return `<button class="battle-strat-btn battle-strat-tile battle-strat-mini" data-faction="${s.faction}" onclick="useBattleStrategist(${s.idx}, false)"${inlineStyle} title="使用${s.name}重擲骰子"><span class="battle-strat-mini-inner">${chars}</span></button>`;
+      }).join('');
     } else {
       stratArea.innerHTML = '';
     }
   }
 
-  // Bottom retreat button: ONLY usable before battle truly starts (before first die thrown)
   if (window.__net && window.__net.isHost && !window.__net.applyingRemote && typeof window.__net.scheduleBroadcast === 'function') {
     window.__net.scheduleBroadcast();
   }
 
   if (retreatBtn) {
-    const canRetreat = !_battle.hasRolledAnyDie && _battle.step !== 'done';
+    const canRetreat = _battle.step !== 'done';
+    const armed = !!_battle._retreatArmed && canRetreat;
     retreatBtn.disabled = !canRetreat;
     retreatBtn.style.opacity = canRetreat ? '1' : '0.45';
-    retreatBtn.title = canRetreat ? 'Debug：強制撤退回出發地' : '戰鬥已開始，依規則須打完後自動結算';
+    retreatBtn.classList.toggle('is-armed', armed);
+    retreatBtn.textContent = armed ? '再按確認撤退' : 'Debug 強制撤退';
+    retreatBtn.title = !canRetreat
+      ? '戰鬥已結束'
+      : (armed ? '再按一次立即強制撤退（不觸發回合流逝）' : '按一下武裝，再按一次強制撤退（不觸發回合流逝）');
   }
   if (closeBtn) {
     closeBtn.style.display = _battle.step === 'done' ? '' : 'none';
@@ -847,15 +891,21 @@ export function renderBattleUI() {
 export function rerollBattleMiniDie(slotIdx) {
   if (!_battle || _battle.step !== 'reroll_or_confirm') return;
   if (slotIdx < 0 || slotIdx >= _battle.dice.length) return;
-  _flickerBattleDice([slotIdx], () => {
-    if (!_battle || !_battle.activeStrikerId) return;
-    const strikerId = _battle.activeStrikerId;
-    const cfg = window.__gameRef.troopConfig[strikerId];
-    const combat = window.__gameRef.troopState[strikerId].combat || cfg.combat;
-    const hits = _battle.dice.filter((v) => v !== null && v <= combat).length;
-    _setBanner(cfg.faction, `重擲結果 [${_battle.dice.join(', ')}]（${hits} 點傷害）— 可繼續重擲或按「確認結果」`);
-    renderBattleUI();
-  });
+  const strikerId = _battle.activeStrikerId;
+  const cfg = strikerId && window.__gameRef && window.__gameRef.troopConfig ? window.__gameRef.troopConfig[strikerId] : null;
+  const strikerFaction = cfg ? cfg.faction : (_battle.activeRole === 'defender' ? _battle.defenderFaction : _battle.attackerFaction);
+  const strats = _getAvailableStrategists();
+  const isCao = (f) => f === 'caocao';
+  // Left-to-right: prefer striker's exact faction first, then striker's side (Cao vs Anti)
+  const chosen = strats.find((s) => s.faction === strikerFaction)
+    || strats.find((s) => isCao(s.faction) === isCao(strikerFaction));
+  if (!chosen) {
+    if (typeof window.showToast === 'function') window.showToast('此勢力已無可用謀士可重擲！');
+    return;
+  }
+  _battle._retreatArmed = false;
+  _battle.selectedDieIdx = slotIdx;
+  useBattleStrategist(chosen.idx, false);
 }
 
 export function onBottomDieRolled(dieIndex, value) {

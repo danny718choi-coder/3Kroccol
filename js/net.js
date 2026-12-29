@@ -165,7 +165,7 @@ function resolveEl(info){
     }
     if (info.strategistName){
         let found = null;
-        document.querySelectorAll('.strategist-piece').forEach(p => {
+        document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(p => {
             const spans = p.querySelectorAll('.strategist-inner span');
             const nm = Array.from(spans).map(s=>s.textContent).join('');
             if (nm === info.strategistName) found = p;

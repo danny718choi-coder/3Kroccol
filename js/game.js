@@ -78,7 +78,7 @@ function bigLogSnapshot(){
     diplo[fac] = [area, p.classList.contains('flipped') ? 1 : 0];
   });
   const strategists = {};
-  document.querySelectorAll('.strategist-piece').forEach(s => {
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(s => {
     if(s.id === 'emperor-piece') return;
     const name = Array.from(s.querySelectorAll('.strategist-inner span'))
                      .map(x => x.textContent).join('');
@@ -670,7 +670,7 @@ function aiFactionSide(faction){
    strategist whose faction is currently in 反曹). */
 function aiAvailableStrategistsFor(side){
   const arr = [];
-  document.querySelectorAll('.strategist-piece').forEach(s => {
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(s => {
     if(s.id === 'emperor-piece') return;
     if(s.classList.contains('flipped')) return;
     const fac = s.dataset && s.dataset.faction;
@@ -1211,7 +1211,7 @@ function aiTryRerollKangCao(){
   if(!aiShouldRerollKangCao()) return false;
   const side = sideOfPlayerTurn();
   // Pick the first unused strategist whose side matches
-  const strats = Array.from(document.querySelectorAll('.strategist-piece'))
+  const strats = Array.from(document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)'))
     .filter(s => s.id !== 'emperor-piece' && !s.classList.contains('flipped'));
   const mine = strats.filter(s => {
     const fac = s.dataset && s.dataset.faction;
@@ -1444,10 +1444,19 @@ function aiExecuteLookaheadAction(action){
     const destId = action.to === 'liancao' ? 'content-liancao' : (action.to === 'zhongli' ? 'content-zhongli' : 'content-fancao');
     const destArea = document.getElementById(destId)?.querySelector('.piece-area');
     if(!piece || !destArea || destArea.children.length >= 4) return false;
+    const _dfr = piece.getBoundingClientRect();
     destArea.appendChild(piece);
+    const _dlr = piece.getBoundingClientRect();
     piece.classList.add('flipped');
     if(typeof updateDiploHeights === 'function') updateDiploHeights();
-    if(window.__fx){ window.__fx.playSfx('diplo'); window.__fx.ripple(piece, '#fbbf24'); }
+    if(window.__fx){
+      const _sCol = action.to === 'liancao' ? '#2563eb' : (action.to === 'fancao' ? '#dc2626' : '#d97706');
+      const _sLbl = action.to === 'liancao' ? '聯' : (action.to === 'fancao' ? '反' : '中');
+      window.__fx.playSfx('diplo');
+      window.__fx.ripple(piece, _sCol);
+      if(window.__fx.afterimage) window.__fx.afterimage(_dfr, _dlr, piece, _sCol);
+      if(window.__fx.stampSeal) window.__fx.stampSeal(piece, _sLbl, _sCol);
+    }
     if(typeof bigLogEvent === 'function'){
       bigLogEvent('diplo_move', { faction: action.faction, from: fromArea, to: destId, side: sideOfPlayerTurn() });
     }
@@ -2253,7 +2262,7 @@ function highlightKangCaoTargets(d1, d2){
   }
 
   // ── Step 4: unused strategists (unchanged from before) ──
-  document.querySelectorAll('.strategist-piece').forEach(sp => {
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(sp => {
     if (sp.id === 'emperor-piece') return;
     if (sp.classList.contains('flipped')) return;
     const fac = sp.dataset && sp.dataset.faction;
@@ -2830,6 +2839,10 @@ function autoDeclareWar(targetProvince){
     piece.style.transform='';
     piece.classList.add('flipped');
     setTimeout(()=>{piece.style.transition='';piece.style.transform='';},320);
+    if(window.__fx){
+      if(window.__fx.afterimage) window.__fx.afterimage(fr, lr, piece, '#dc2626');
+      if(window.__fx.stampSeal) window.__fx.stampSeal(piece, '反', '#dc2626');
+    }
   });
   updateDiploHeights();
 }
@@ -2965,6 +2978,13 @@ function handleTargetClick(id){
   movedPiece.style.transform='';
   movedPiece.classList.add('flipped');
   setTimeout(()=>{movedPiece.style.transition='';movedPiece.style.transform='';},300);
+  if(window.__fx){
+    const _sCol = id === 'content-liancao' ? '#2563eb' : (id === 'content-fancao' ? '#dc2626' : '#d97706');
+    const _sLbl = id === 'content-liancao' ? '聯' : (id === 'content-fancao' ? '反' : '中');
+    window.__fx.playSfx('diplo');
+    if(window.__fx.afterimage) window.__fx.afterimage(fr, lr, movedPiece, _sCol);
+    if(window.__fx.stampSeal) window.__fx.stampSeal(movedPiece, _sLbl, _sCol);
+  }
   selectedPiece=null;
   updateDiploHeights();
   checkEmperorFlipOnDiploMove(srcContentId,id,wasFlipped);
@@ -3184,8 +3204,20 @@ function changeTroopHp(id,amount,e){
   updateTroopRotation(id);
   if(window.__fx){
     const _w = document.getElementById('tw-' + id);
-    if(amount > 0){ window.__fx.playSfx('heal'); window.__fx.floatText(_w, '+1 兵力', '#4ade80'); }
-    else { window.__fx.playSfx('hit'); window.__fx.floatText(_w, '-1', '#f87171'); }
+    if(amount > 0){
+      window.__fx.playSfx('heal');
+      window.__fx.floatText(_w, '+1 兵力', '#4ade80');
+      if(window.__fx.healMotes) window.__fx.healMotes(_w, '#4ade80');
+    } else if(newHp === 0){
+      window.__fx.playSfx('slash');
+      window.__fx.floatText(_w, '陣亡！', '#ef4444');
+      if(window.__fx.slashSplit) window.__fx.slashSplit(_w);
+      window.__fx.flash('rgba(239,68,68,0.28)');
+      window.__fx.shake();
+    } else {
+      window.__fx.playSfx('hit');
+      window.__fx.floatText(_w, '-1', '#f87171');
+    }
   }
   if(newHp === 0){
     moveTroopToRecovery(id);
@@ -3692,6 +3724,11 @@ function dropTroopOnProvince(wrapper, targetProvince, animate, dropClientX, drop
     void wrapper.offsetWidth;
     wrapper.style.transition = 'transform 0.4s ease';
     wrapper.style.transform = '';
+    if(window.__fx && window.__fx.afterimage){
+      const _fac = troopConfig[id] && troopConfig[id].faction;
+      const _col = (_fac && typeof FC !== 'undefined' && FC[_fac]) ? FC[_fac].b : '#fbbf24';
+      window.__fx.afterimage(fr, lr, wrapper, _col);
+    }
     setManagedTimeout('troop-anim-' + id, () => {
       wrapper.style.transition = '';
       wrapper.style.transform = '';
@@ -4265,7 +4302,7 @@ function performReset(){
   document.getElementById('external-content').innerHTML='';
   document.getElementById('eliminated-content').innerHTML='';
   const stratRow=document.getElementById('strategist-row');
-  document.querySelectorAll('.strategist-piece').forEach(p=>{
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(p=>{
     // ★ FIX: don't touch the emperor — it lives inside region-yingchuan, not stratRow
     if(p.id==='emperor-piece') return;
     if(p.parentElement!==stratRow) stratRow.appendChild(p);
@@ -4383,7 +4420,7 @@ function captureGameState(){
     }
     state.diploPieces[faction]={area:area, flipped:p.classList.contains('flipped')};
   });
-  document.querySelectorAll('.strategist-piece').forEach(p=>{
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(p=>{
     if(p.id==='emperor-piece') return;
     const name=getStrategistName(p);
     if(!name) return;
@@ -4528,7 +4565,8 @@ function applyGameState(state){
   updateDiploHeights();
 
   const stratRow=document.getElementById('strategist-row');
-  document.querySelectorAll('.strategist-piece').forEach(p=>{
+  if(stratRow) stratRow.querySelectorAll('.kc-strat-clone').forEach(c=>c.remove());
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(p=>{
     if(p.id==='emperor-piece') return;
     if(p.parentElement!==stratRow) stratRow.appendChild(p);
     p.classList.remove('flipped');
@@ -4537,7 +4575,7 @@ function applyGameState(state){
     for(const name in state.strategists){
       const info=state.strategists[name];
       let target=null;
-      document.querySelectorAll('.strategist-piece').forEach(sp=>{
+      document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(sp=>{
         if(sp.id==='emperor-piece') return;
         if(getStrategistName(sp)===name) target=sp;
       });
@@ -4838,7 +4876,7 @@ function renderSettings(){
 
   /* Strategist info */
   const strategistInfo = [];
-  document.querySelectorAll('.strategist-piece').forEach((p)=>{
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach((p)=>{
     if(p.id==='emperor-piece')return;
     const name=getStrategistName(p)||'?';
     const flipped = p.classList.contains('flipped');
@@ -5151,7 +5189,7 @@ function dbgFlipPiece(faction){
 }
 function dbgFlipStrategistByName(name){
   let target = null;
-  document.querySelectorAll('.strategist-piece').forEach(sp => {
+  document.querySelectorAll('.strategist-piece:not(.kc-strat-clone)').forEach(sp => {
     if(sp.id === 'emperor-piece') return;
     if(getStrategistName(sp) === name) target = sp;
   });

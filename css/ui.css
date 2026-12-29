@@ -710,12 +710,19 @@
 .battle-retreat-btn {
   padding: 8px 18px;
   border-radius: 8px;
-  border: 1.5px solid #d96b6b;
-  background: #5c2020;
-  color: #fff;
+  border: 1.5px solid #993333;
+  background: #5c1a1a;
+  color: #ffe4e4;
   font-weight: bold;
   font-size: 14px;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.battle-retreat-btn.is-armed {
+  background: #dc2626;
+  border-color: #fca5a5;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
 }
 .battle-action-btn {
   padding: 7px 14px;
@@ -771,6 +778,40 @@
   font-size: 12px;
   font-weight: bold;
   cursor: pointer;
+}
+.battle-strat-tile {
+  width: 54px;
+  height: 54px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 2px solid var(--s-border, #69b7ff);
+  background: var(--s-outer, #1f3b5c);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.battle-strat-mini-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--s-inner, #e6e6e6);
+  color: #111827;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.02;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+.battle-strat-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 2px var(--s-inner, rgba(255,255,255,0.3)), 0 4px 10px rgba(105, 183, 255, 0.45);
 }
 
 /* ==== iPhone Landscape Overhaul (v1.17): compact all 6 strategists, dice, round-bar, & Battle UI ==== */
@@ -982,9 +1023,12 @@
     padding-top: 6px !important;
     gap: 8px !important;
   }
-  .battle-die-big {
+  .battle-die-big, .battle-strat-tile {
     width: 38px !important;
     height: 38px !important;
+  }
+  .battle-strat-tile {
+    font-size: 11px !important;
   }
   .battle-die-dots {
     padding: 5px !important;
@@ -2047,3 +2091,134 @@
 }
 
 #emperor-piece.emperor-locked { opacity: 0.45; filter: grayscale(0.85); cursor: not-allowed; }
+
+/* ==== v2.8.1 Visual FX: Slash-split, Afterimages, Seal Stamp, Light Arc, Heal Motes, 《茉莉花》 ==== */
+#fx-bgm-btn.is-playing {
+  background: linear-gradient(135deg, #b45309, #d97706) !important;
+  border-color: #fde68a !important;
+  color: #fffbeb !important;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+}
+.fx-slash-wrap {
+  position: fixed;
+  pointer-events: none;
+  z-index: 12000;
+}
+.fx-slash-half {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease-out;
+  will-change: transform, opacity;
+}
+.fx-slash-half.is-top {
+  clip-path: polygon(0 0, 100% 0, 100% 28%, 0 72%);
+}
+.fx-slash-half.is-bottom {
+  clip-path: polygon(0 72%, 100% 28%, 100% 100%, 0 100%);
+}
+.fx-slash-wrap.is-split .fx-slash-half.is-top {
+  transform: translate(16px, -12px) rotate(8deg);
+  opacity: 0;
+}
+.fx-slash-wrap.is-split .fx-slash-half.is-bottom {
+  transform: translate(-16px, 12px) rotate(-8deg);
+  opacity: 0;
+}
+.fx-slash-line {
+  position: absolute;
+  left: -18%;
+  top: 48%;
+  width: 136%;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, #fff7ed 30%, #ef4444 50%, #fde68a 70%, transparent);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.95), 0 0 24px rgba(239, 68, 68, 0.8);
+  transform: rotate(-23deg) scaleX(0.2);
+  opacity: 1;
+  animation: fx-slash-flash 0.38s ease-out forwards;
+}
+@keyframes fx-slash-flash {
+  0%   { transform: rotate(-23deg) scaleX(0.15); opacity: 1; }
+  35%  { transform: rotate(-23deg) scaleX(1.05); opacity: 1; }
+  100% { transform: rotate(-23deg) scaleX(1.2);  opacity: 0; }
+}
+.fx-march-trail {
+  position: fixed;
+  height: 3px;
+  border-radius: 99px;
+  transform-origin: 0 50%;
+  pointer-events: none;
+  z-index: 10990;
+  opacity: 0.72;
+  animation: fx-trail-fade 0.4s ease-out forwards;
+}
+@keyframes fx-trail-fade {
+  0%   { opacity: 0.75; }
+  100% { opacity: 0; }
+}
+.fx-afterimage {
+  position: fixed;
+  border-radius: 10px;
+  border: 2px solid #fbbf24;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10991;
+  filter: blur(0.6px);
+  animation: fx-ghost-fade 0.4s ease-out forwards;
+}
+@keyframes fx-ghost-fade {
+  0%   { opacity: 0.36; transform: scale(0.98); }
+  100% { opacity: 0;    transform: scale(0.88); }
+}
+.fx-stamp-seal {
+  position: fixed;
+  transform: translate(-50%, -50%) scale(1.7);
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  border: 3px solid #dc2626;
+  background: rgba(255, 250, 240, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 900;
+  font-family: "Kaiti TC", "DFKai-SB", "BiauKai", serif;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  pointer-events: none;
+  z-index: 11500;
+  animation: fx-seal-pop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes fx-seal-pop {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(1.8) rotate(-10deg); }
+  24%  { opacity: 1; transform: translate(-50%, -50%) scale(0.95) rotate(-4deg); }
+  55%  { opacity: 0.95; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.06) rotate(-4deg); }
+}
+.fx-light-arc {
+  position: fixed;
+  height: 4px;
+  border-radius: 99px;
+  transform-origin: 0 50%;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
+  pointer-events: none;
+  z-index: 12005;
+  animation: fx-arc-fade 0.44s ease-out forwards;
+}
+@keyframes fx-arc-fade {
+  0%   { opacity: 0.95; filter: brightness(1.3); }
+  100% { opacity: 0; }
+}
+.fx-heal-mote {
+  position: fixed;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+  pointer-events: none;
+  z-index: 11400;
+  animation: fx-mote-rise 0.78s ease-out forwards;
+}
+@keyframes fx-mote-rise {
+  0%   { opacity: 0.95; transform: translateY(0) scale(1); }
+  100% { opacity: 0;    transform: translateY(-38px) scale(0.35); }
+}
