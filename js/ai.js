@@ -670,18 +670,24 @@ export function generateLegalActions(simState, side) {
           for (const df of defFactions) defStrats += (simState.strategists?.[df] || 0);
           const ev = simulateBattleEV(groupIds, defIds, troopConfig, troopState, 100, { atkStrats, defStrats });
           // Keep meaningful attrition raids (e.g. >= 25% chance to deal >= 2 dmg forcing heal!)
-          // Only prune hopeless attacks that neither win nor disrupt tempo.
-          if ((ev.atkWinRate < 0.06 && ev.probDefDmg2Plus < 0.25 && ev.expectedAtkHpLost >= ev.expectedDefHpLost * 1.1) || (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16)) continue;
+          // Only prune hopeless attacks that neither win nor disrupt tempo
+          // (EXCEPTION: Round 6 desperate VP attacks are NEVER pruned for either side!)
+          const _vpNowG = computeCaoVP(simState);
+          const _isR6DespG = (simState.round || 1) === 6 && (PROVINCE_RESOURCES[dst] || 0) > 0 && ((side === 'cao' && _vpNowG < 7) || (side === 'anti' && _vpNowG >= 7));
+          if (!_isR6DespG && ((ev.atkWinRate < 0.06 && ev.probDefDmg2Plus < 0.25 && ev.expectedAtkHpLost >= ev.expectedDefHpLost * 1.1) || (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16))) continue;
           const followUp = (ev.atkWinRate < ev.defWinRate && ev.probDefDmg2Plus >= 0.25)
             ? _countFollowUpStacks(dst, side, troopState, diplo, simState.emperorReady)
             : { count: 0 };
           // Only count follow-up if a DIFFERENT stack (not the raiding faction+province) can reach dst
           const hasOtherFollowUp = followUp.count >= 2;
-          // Fix 3: Cao should not throw low-power/low-odds stacks into non-Yingchuan side fights with no follow-up
+          // Fix 3: Cao should not throw low-power/low-odds stacks into non-Yingchuan fights with no follow-up
           const curRForAtk = simState.round || 1;
           if (side === 'cao' && curRForAtk < 6 && dst !== 'region-yingchuan' && !hasOtherFollowUp) {
-            const lowOddsSideRaid = ev.atkWinRate < 0.22 && (ev.expectedDefHpLost || 0) < 1.35;
-            if (lowOddsSideRaid && (PROVINCE_RESOURCES[dst] || 0) <= 1) continue;
+            const dstVp = PROVINCE_RESOURCES[dst] || 0;
+            const lowOddsSideRaid = dstVp <= 1
+              ? (ev.atkWinRate < 0.22 && (ev.expectedDefHpLost || 0) < 1.35)
+              : (ev.atkWinRate < 0.08 && (ev.expectedDefHpLost || 0) < 0.9);
+            if (lowOddsSideRaid) continue;
           }
           actions.push({
             type: 'attack',
@@ -932,9 +938,16 @@ export function searchBestAction(simState, side = 'cao', opts = {}) {
 
   const orderActions = (state, actSide) => {
     const acts = generateLegalActions(state, actSide);
+    const _vpO = computeCaoVP(state);
+    const _despO = (state.round || 1) === 6 && (typeof state.stateIndex === 'number' ? state.stateIndex >= 4 : true) && ((actSide === 'cao' && _vpO < 7) || (actSide === 'anti' && _vpO >= 7));
     const scored = acts.map((a) => {
       const nxt = applySimAction(state, a);
-      const val = evaluateBoardState(nxt);
+      let val = evaluateBoardState(nxt);
+      if (_despO && (a.type === 'attack' || a.type === 'move') && ((a.to && PROVINCE_RESOURCES[a.to]) || 0) > 0) {
+        const dVp = PROVINCE_RESOURCES[a.to];
+        const pW = a.type === 'move' ? 1 : Math.max(0.05, (a.ev && a.ev.atkWinRate) || 0.05);
+        val += (actSide === 'cao' ? 1 : -1) * pW * dVp * 180;
+      }
       return { action: a, quickVal: val };
     });
     scored.sort((a, b) => (actSide === 'cao' ? b.quickVal - a.quickVal : a.quickVal - b.quickVal));
@@ -989,12 +1002,33 @@ export function searchBestAction(simState, side = 'cao', opts = {}) {
     const isLeading = sideAdvantage > 3.5;
     const isTrailing = sideAdvantage < -3.5;
 
+    const _vpNowR = computeCaoVP(simState);
+    const _isR6 = (simState.round || 1) === 6;
+    const _isFinalTurnR6 = _isR6 && (typeof simState.stateIndex === 'number' ? simState.stateIndex >= 4 : true);
+    const _isDespR6 = _isR6 && ((side === 'cao' && _vpNowR < 7) || (side === 'anti' && _vpNowR >= 7));
     const evaluated = [];
     for (const a of rootActions) {
       let val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
       if (a.type === 'attack' && a.ev) {
         const adj = computeBattleRiskAdjustment(a.ev, isLeading, isTrailing);
         val += side === 'cao' ? adj : -adj;
+      }
+      // Symmetric Round 6 final-turn desperation: both Cao (VP < 7) and Anti (VP >= 7)
+      // MUST fight for VP instead of passively deploying/healing on the last turn!
+      if (_isFinalTurnR6 && _isDespR6) {
+        const dstVp = (a.to && PROVINCE_RESOURCES[a.to]) || 0;
+        let bonus = 0;
+        if (a.type === 'move' && dstVp > 0) {
+          const flips = side === 'cao' ? (_vpNowR + dstVp >= 7) : (_vpNowR - dstVp < 7);
+          bonus = dstVp * 200 + (flips ? 400 : 0);
+        } else if (a.type === 'attack' && dstVp > 0) {
+          const pWin = Math.max(0.01, (a.ev && a.ev.atkWinRate) || 0.01);
+          const flips = side === 'cao' ? (_vpNowR + dstVp >= 7) : (_vpNowR - dstVp < 7);
+          bonus = pWin * (dstVp * 180 + (flips ? 400 : 0));
+        } else if (a.type === 'deploy' || a.type === 'heal' || a.type === 'diplo' || a.type === 'pass') {
+          bonus = -120;
+        }
+        val += side === 'cao' ? bonus : -bonus;
       }
       evaluated.push({ action: a, score: val });
       if (Date.now() > deadline && d > 1) break;
@@ -1038,6 +1072,7 @@ export function buildSimStateFromDOM() {
   const emp = document.getElementById('emperor-piece');
   return {
     round: ref.currentRound || 1,
+    stateIndex: typeof ref.stateIndex === 'number' ? ref.stateIndex : 0,
     caoTurn: !!ref.isCaoCaoTurn,
     troopState: _cloneTroopState(ref.troopState || {}),
     diplo,

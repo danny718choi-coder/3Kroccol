@@ -1821,11 +1821,11 @@
   background: rgba(245, 158, 11, 0.35) !important;
 }
 .sg-ai-bubble {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
+  position: fixed;
+  top: 18px;
+  left: 50%;
   min-width: 240px;
-  max-width: 380px;
+  max-width: min(420px, 88vw);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1840,14 +1840,14 @@
   line-height: 1.48;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
   cursor: pointer;
-  z-index: 950;
+  z-index: 10050;
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateX(-50%) translateY(-10px);
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 .sg-ai-bubble.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateX(-50%) translateY(0);
 }
 .sg-ai-bubble.is-cao { border-color: rgba(96, 165, 250, 0.7); }
 .sg-ai-bubble.is-anti { border-color: rgba(248, 113, 113, 0.7); }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v2.7.5</title>
+<title>曹魏開國 - 遊戲追蹤器 v2.7.9</title>
 <style>
 :root{
   --cao-color:#3385ff;--cao-light-color:#99ddff;--anti-cao-color:#ff471a;--anti-cao-light-color:#e4a89b;
@@ -2455,11 +2455,11 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   background: rgba(245, 158, 11, 0.35) !important;
 }
 .sg-ai-bubble {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
+  position: fixed;
+  top: 18px;
+  left: 50%;
   min-width: 240px;
-  max-width: 380px;
+  max-width: min(420px, 88vw);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -2474,14 +2474,14 @@ body{font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background-color:var
   line-height: 1.48;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
   cursor: pointer;
-  z-index: 950;
+  z-index: 10050;
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateX(-50%) translateY(-10px);
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 .sg-ai-bubble.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateX(-50%) translateY(0);
 }
 .sg-ai-bubble.is-cao { border-color: rgba(96, 165, 250, 0.7); }
 .sg-ai-bubble.is-anti { border-color: rgba(248, 113, 113, 0.7); }
@@ -4141,7 +4141,7 @@ function updateAIStatusBar(){
   const bar = document.getElementById('ai-status-bar');
   if(!bar) return;
   const anyAI = hasAnyAI();
-  const onlineActive = (typeof net !== 'undefined' && (net.isHost || net.isGuest));
+  const onlineActive = !!(window.__net && (window.__net.isHost || window.__net.isGuest));
   if(!anyAI || onlineActive){
     bar.style.display = 'none';
     return;
@@ -4218,7 +4218,7 @@ function toggleAIPause(){
 
 function stepAIOnce(){
   if(typeof gameOver !== 'undefined' && gameOver) return;
-  if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
+  if(window.__net && (window.__net.isHost || window.__net.isGuest)) return;
   if(!gameStarted) markGameStarted();
   const side = sideOfPlayerTurn();
   if(modeConfig[side] !== 'ai'){
@@ -4527,7 +4527,7 @@ function maybeRunAI(){
   updateAIStatusBar();
   if(aiPaused) return;
   if(!gameStarted || gameOver) return;
-  if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
+  if(window.__net && (window.__net.isHost || window.__net.isGuest)) return;
   const kcOpen = typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen();
   const bmEl = document.getElementById('battle-modal');
   const bmOpen = !!(bmEl && bmEl.style.display !== 'none');
@@ -6380,6 +6380,7 @@ let currentRound=1;let stateIndex=0;
 let autoAdvanceTimer = null;
 function scheduleAutoAdvance(){
   if(window.__isReplaying) return;
+  if(window.__net && window.__net.isGuest) return;
   if(!gameStarted || gameOver) return;   // no auto-advance before game start / after game over
   if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return; // 抗曹判定 NEVER advances turn!
   if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
@@ -10887,6 +10888,10 @@ function renderBattleUI() {
   }
 
   // Bottom retreat button: ONLY usable before battle truly starts (before first die thrown)
+  if (window.__net && window.__net.isHost && !window.__net.applyingRemote && typeof window.__net.scheduleBroadcast === 'function') {
+    window.__net.scheduleBroadcast();
+  }
+
   if (retreatBtn) {
     const canRetreat = !_battle.hasRolledAnyDie && _battle.step !== 'done';
     retreatBtn.disabled = !canRetreat;
@@ -11422,6 +11427,7 @@ function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
 }
 
 function closeKangCaoUI(skipSync = false) {
+  const _closedReason = _kcState ? _kcState.reason : null;
   const modal = document.getElementById('kangcao-modal');
   if (modal) modal.style.display = 'none';
   _kcState = null;
@@ -11431,6 +11437,11 @@ function closeKangCaoUI(skipSync = false) {
     return;
   }
   if (!skipSync && typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+  // When an elimination 抗曹判定 interrupts the end of a battle, closeBattleUI()
+  // deferred auto-advance; resume it now once the final queued elimination check closes.
+  if (!skipSync && !window.__isReplaying && _closedReason === 'elimination' && typeof window.scheduleAutoAdvance === 'function') {
+    window.scheduleAutoAdvance();
+  }
   if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
 }
 
@@ -11829,6 +11840,10 @@ function renderKangCaoUI() {
     }
   }
 
+  if (window.__net && window.__net.isHost && !window.__net.applyingRemote && typeof window.__net.scheduleBroadcast === 'function') {
+    window.__net.scheduleBroadcast();
+  }
+
   if (footerEl) {
     footerEl.innerHTML = `
       <button class="kangcao-pass-btn" onclick="passKangCao()">放棄徵召／結束判定</button>
@@ -12157,7 +12172,7 @@ function attachFXGlobals() {
  * Syncs live over PeerJS connection mode via window.__netSendChat (when connected).
  */
 
-const CHAT_QUICK_EMOJIS = ['😂', '😱', '🤔', '👍', '🔥', '😭'];
+const CHAT_QUICK_EMOJIS = ['😂', '😱', '🤔', '👍', '🔥', '😭', '😤', '🤝', '🎉', '💀', '🫡', '🙏', '👀', '⚔️', '🛡️', '🎲'];
 const CHAT_QUICK_PHRASES = ['好棋！', '快點出牌', '承讓', '求饒'];
 
 let _chatOpen = false;
@@ -12248,6 +12263,10 @@ function receiveChatMessage(msg) {
   if (!_chatOpen) {
     _chatUnread++;
     _chatRenderBadge();
+    // Show a prominent floating bubble for incoming messages from remote player / AI
+    if (msg.side !== 'local' && !msg._skipBubble) {
+      showAIBubble(msg.sender || '對方', text.slice(0, 120), msg.side || 'advisor', true);
+    }
   }
   _chatRenderMessages();
   if (window.__fx && typeof window.__fx.playSfx === 'function' && msg.side !== 'local') {
@@ -12301,8 +12320,8 @@ function setAIChatEnabled(enabled) {
   }
 }
 
-function showAIBubble(sender, text, side = 'advisor') {
-  if (!_aiChatEnabled) return;
+function showAIBubble(sender, text, side = 'advisor', forceShow = false) {
+  if (!forceShow && !_aiChatEnabled) return;
   const bubble = document.getElementById('sg-ai-bubble');
   if (!bubble) return;
   bubble.className = 'sg-ai-bubble is-' + side + ' is-visible';
@@ -12324,7 +12343,7 @@ function aiChatSpeak(side, text) {
   const clean = String(text || '').trim();
   if (!clean) return;
   const sender = side === 'cao' ? '曹操 AI' : (side === 'anti' ? '反曹 AI' : '軍師');
-  receiveChatMessage({ sender, side: side || 'local', text: clean, ts: Date.now() });
+  receiveChatMessage({ sender, side: side || 'local', text: clean, ts: Date.now(), _skipBubble: true });
   showAIBubble(sender, clean, side || 'advisor');
 }
 
@@ -12348,7 +12367,7 @@ function askAdvisorAI() {
   const key = (a) => a ? JSON.stringify([a.type, a.faction, a.troopId, a.troopIds, a.to || a.target]) : 'pass';
 
   _advisorBusy = true;
-  receiveChatMessage({ sender: '軍師', side, text: `🪭 正為${sideZh}推演三策…` });
+  receiveChatMessage({ sender: '軍師', side, text: `📜 正為${sideZh}推演三策…` });
   showAIBubble('軍師', `正為${sideZh}推演上中下三策…`, 'advisor');
   setTimeout(() => {
     try {
@@ -13272,18 +13291,24 @@ function generateLegalActions(simState, side) {
           for (const df of defFactions) defStrats += (simState.strategists?.[df] || 0);
           const ev = simulateBattleEV(groupIds, defIds, troopConfig, troopState, 100, { atkStrats, defStrats });
           // Keep meaningful attrition raids (e.g. >= 25% chance to deal >= 2 dmg forcing heal!)
-          // Only prune hopeless attacks that neither win nor disrupt tempo.
-          if ((ev.atkWinRate < 0.06 && ev.probDefDmg2Plus < 0.25 && ev.expectedAtkHpLost >= ev.expectedDefHpLost * 1.1) || (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16)) continue;
+          // Only prune hopeless attacks that neither win nor disrupt tempo
+          // (EXCEPTION: Round 6 desperate VP attacks are NEVER pruned for either side!)
+          const _vpNowG = computeCaoVP(simState);
+          const _isR6DespG = (simState.round || 1) === 6 && (PROVINCE_RESOURCES[dst] || 0) > 0 && ((side === 'cao' && _vpNowG < 7) || (side === 'anti' && _vpNowG >= 7));
+          if (!_isR6DespG && ((ev.atkWinRate < 0.06 && ev.probDefDmg2Plus < 0.25 && ev.expectedAtkHpLost >= ev.expectedDefHpLost * 1.1) || (ev.atkWinRate < 0.10 && ev.probDefDmg2Plus < 0.25 && ev.evScore < -16))) continue;
           const followUp = (ev.atkWinRate < ev.defWinRate && ev.probDefDmg2Plus >= 0.25)
             ? _countFollowUpStacks(dst, side, troopState, diplo, simState.emperorReady)
             : { count: 0 };
           // Only count follow-up if a DIFFERENT stack (not the raiding faction+province) can reach dst
           const hasOtherFollowUp = followUp.count >= 2;
-          // Fix 3: Cao should not throw low-power/low-odds stacks into non-Yingchuan side fights with no follow-up
+          // Fix 3: Cao should not throw low-power/low-odds stacks into non-Yingchuan fights with no follow-up
           const curRForAtk = simState.round || 1;
           if (side === 'cao' && curRForAtk < 6 && dst !== 'region-yingchuan' && !hasOtherFollowUp) {
-            const lowOddsSideRaid = ev.atkWinRate < 0.22 && (ev.expectedDefHpLost || 0) < 1.35;
-            if (lowOddsSideRaid && (PROVINCE_RESOURCES[dst] || 0) <= 1) continue;
+            const dstVp = PROVINCE_RESOURCES[dst] || 0;
+            const lowOddsSideRaid = dstVp <= 1
+              ? (ev.atkWinRate < 0.22 && (ev.expectedDefHpLost || 0) < 1.35)
+              : (ev.atkWinRate < 0.08 && (ev.expectedDefHpLost || 0) < 0.9);
+            if (lowOddsSideRaid) continue;
           }
           actions.push({
             type: 'attack',
@@ -13534,9 +13559,16 @@ function searchBestAction(simState, side = 'cao', opts = {}) {
 
   const orderActions = (state, actSide) => {
     const acts = generateLegalActions(state, actSide);
+    const _vpO = computeCaoVP(state);
+    const _despO = (state.round || 1) === 6 && (typeof state.stateIndex === 'number' ? state.stateIndex >= 4 : true) && ((actSide === 'cao' && _vpO < 7) || (actSide === 'anti' && _vpO >= 7));
     const scored = acts.map((a) => {
       const nxt = applySimAction(state, a);
-      const val = evaluateBoardState(nxt);
+      let val = evaluateBoardState(nxt);
+      if (_despO && (a.type === 'attack' || a.type === 'move') && ((a.to && PROVINCE_RESOURCES[a.to]) || 0) > 0) {
+        const dVp = PROVINCE_RESOURCES[a.to];
+        const pW = a.type === 'move' ? 1 : Math.max(0.05, (a.ev && a.ev.atkWinRate) || 0.05);
+        val += (actSide === 'cao' ? 1 : -1) * pW * dVp * 180;
+      }
       return { action: a, quickVal: val };
     });
     scored.sort((a, b) => (actSide === 'cao' ? b.quickVal - a.quickVal : a.quickVal - b.quickVal));
@@ -13591,12 +13623,33 @@ function searchBestAction(simState, side = 'cao', opts = {}) {
     const isLeading = sideAdvantage > 3.5;
     const isTrailing = sideAdvantage < -3.5;
 
+    const _vpNowR = computeCaoVP(simState);
+    const _isR6 = (simState.round || 1) === 6;
+    const _isFinalTurnR6 = _isR6 && (typeof simState.stateIndex === 'number' ? simState.stateIndex >= 4 : true);
+    const _isDespR6 = _isR6 && ((side === 'cao' && _vpNowR < 7) || (side === 'anti' && _vpNowR >= 7));
     const evaluated = [];
     for (const a of rootActions) {
       let val = alphabeta(applySimAction(simState, a), d - 1, -Infinity, Infinity, nextSide);
       if (a.type === 'attack' && a.ev) {
         const adj = computeBattleRiskAdjustment(a.ev, isLeading, isTrailing);
         val += side === 'cao' ? adj : -adj;
+      }
+      // Symmetric Round 6 final-turn desperation: both Cao (VP < 7) and Anti (VP >= 7)
+      // MUST fight for VP instead of passively deploying/healing on the last turn!
+      if (_isFinalTurnR6 && _isDespR6) {
+        const dstVp = (a.to && PROVINCE_RESOURCES[a.to]) || 0;
+        let bonus = 0;
+        if (a.type === 'move' && dstVp > 0) {
+          const flips = side === 'cao' ? (_vpNowR + dstVp >= 7) : (_vpNowR - dstVp < 7);
+          bonus = dstVp * 200 + (flips ? 400 : 0);
+        } else if (a.type === 'attack' && dstVp > 0) {
+          const pWin = Math.max(0.01, (a.ev && a.ev.atkWinRate) || 0.01);
+          const flips = side === 'cao' ? (_vpNowR + dstVp >= 7) : (_vpNowR - dstVp < 7);
+          bonus = pWin * (dstVp * 180 + (flips ? 400 : 0));
+        } else if (a.type === 'deploy' || a.type === 'heal' || a.type === 'diplo' || a.type === 'pass') {
+          bonus = -120;
+        }
+        val += side === 'cao' ? bonus : -bonus;
       }
       evaluated.push({ action: a, score: val });
       if (Date.now() > deadline && d > 1) break;
@@ -13640,6 +13693,7 @@ function buildSimStateFromDOM() {
   const emp = document.getElementById('emperor-piece');
   return {
     round: ref.currentRound || 1,
+    stateIndex: typeof ref.stateIndex === 'number' ? ref.stateIndex : 0,
     caoTurn: !!ref.isCaoCaoTurn,
     troopState: _cloneTroopState(ref.troopState || {}),
     diplo,
@@ -13926,7 +13980,7 @@ function _rpFormatEventLabel(ev, w) {
     case 'troop_hp_change': return `${ev.delta > 0 ? '💚' : '💔'} ${_rpTroopName(ev.troopId)} 兵力 ${ev.hpBefore} → ${ev.hpAfter}（${p(ev.loc)}）`;
     case 'troop_recovery_start': return `⏳ ${_rpTroopName(ev.troopId)} 陣亡，排至第 ${ev.recoversRound} 回合恢復`;
     case 'troop_to_pool': return `↩ ${_rpTroopName(ev.troopId)} 返回待命區`;
-    case 'strategist_flip': return `🪭 軍師${ev.nowFlipped ? '翻面' : '翻回'}：${ev.name || ''}`;
+    case 'strategist_flip': return `📜 軍師${ev.nowFlipped ? '翻面' : '翻回'}：${ev.name || ''}`;
     case 'emperor_flip': return `👑 獻帝${ev.nowFlipped ? '已使用' : '重置'}`;
     case 'faction_eliminated': return `☠ 勢力滅亡：${f(ev.faction)}（觸發即時抗曹判定）`;
     case 'ai_decision': return `🤖 AI 決策（${ev.side === 'cao' ? '曹操' : '反曹'}）：${ev.action || ''}`;
@@ -14105,7 +14159,7 @@ function buildReplayFrames(events) {
     } else if (tp === 'strategist_flip') {
       if (ev.name && w.strategists[ev.name]) w.strategists[ev.name].flipped = !!ev.nowFlipped;
       if (w.battleUIState) {
-        w.battleUIState.banner = `🪭 ${ev.name || ''}${ev.nowFlipped ? ' 翻面準備改判' : ' 翻回'}`;
+        w.battleUIState.banner = `📜 ${ev.name || ''}${ev.nowFlipped ? ' 翻面準備改判' : ' 翻回'}`;
       }
     } else if (tp === 'emperor_flip') {
       w.emperorFlipped = !!ev.nowFlipped;
@@ -14444,7 +14498,7 @@ const net = {
     broadcastTimer: null, broadcastDelay: 60,
     _suppressBroadcast: false,
     debug: false,
-    _seq: 0, _pending: new Map(),
+    _seq: 0, _stateVer: 0, _lastAppliedVer: 0, _pending: new Map(),
 
     // ★ NEW: control mode — 'shared' (both can act anytime) or 'turn' (only active side)
     controlMode: 'shared'
@@ -14484,8 +14538,9 @@ const ALWAYS_ALLOWED = [
     'retreatInvaders',   // ★ both sides can retreat during a battle
     'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
     'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
-    'useKangCaoStrategist','passKangCao',
+    'selectKangCaoTroopOnMap','useKangCaoStrategist','passKangCao',
     'selectBattleStriker','rollBattleDie','rollAllBattleDice',
+    'rerollBattleMiniDie','useBattleStrategist','applyBattleDamageTo',
     'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'
 ];
 
@@ -14580,7 +14635,7 @@ function resolveEl(info){
         if (found) return found;
     }
     if (info.pieceFaction){
-        return document.querySelector('.chess-piece.piece-'+info.pieceFaction) || null;
+        return document.querySelector('.chess-piece.piece-'+info.pieceFaction+':not(.kc-chess-clone)') || null;
     }
     if (info.troop) return document.getElementById('tw-'+info.troop);
     if (info.id) return document.getElementById(info.id);
@@ -14639,7 +14694,8 @@ net.broadcastNow = function(){
     if (!net.isHost || !net.conn || !net.conn.open) return;
     try {
         const state = window.captureGameState();
-        net.conn.send({ type:'STATE', state: JSON.stringify(state) });
+        const ver = ++net._stateVer;
+        net.conn.send({ type:'STATE', ver, state: JSON.stringify(state) });
     } catch(e){ console.warn('[net] broadcast failed', e); }
 };
 
@@ -14687,9 +14743,10 @@ const NET_ACTIONS = [
     'retreatInvaders',
     'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
     'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
-    'useKangCaoStrategist','passKangCao',
+    'selectKangCaoTroopOnMap','useKangCaoStrategist','passKangCao',
     'selectBattleStriker','rollBattleDie','rollAllBattleDice',
-    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'    // ★
+    'rerollBattleMiniDie','useBattleStrategist','applyBattleDamageTo',
+    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'
 ];
 
 /* ★ Actions that are "local selection" — the guest must ALSO run them locally,
@@ -14950,16 +15007,17 @@ net.createRoom = function(){
                 finally { net.applyingRemote = false; }
 
                 try {
+                    const ver = ++net._stateVer;
                     c.send({
                         type: 'ACTION_ACK',
                         seq: data.seq,
+                        ver,
                         ok, error: errMsg,
                         state: JSON.stringify(window.captureGameState())
                     });
                 } catch(e){ console.warn('[net] ack send failed', e); }
 
                 netToast((ok?'← ':'❌ ') + data.action + ' #' + data.seq, ok?'#ffd700':'#ff8080');
-                net.scheduleBroadcast();
                 return;
             }
 
@@ -15028,6 +15086,8 @@ net.joinRoom = function(prefilledCode){
         c.on('data', (data)=>{
             if (!data || typeof data!=='object') return;
             if (data.type==='STATE'){
+                if (typeof data.ver === 'number' && data.ver < net._lastAppliedVer) return;
+                if (typeof data.ver === 'number') net._lastAppliedVer = data.ver;
                 try {
                     const parsed = JSON.parse(data.state);
                     net.applyingRemote = true;
@@ -15039,6 +15099,8 @@ net.joinRoom = function(prefilledCode){
             if (data.type==='ACTION_ACK'){
                 net._pending.delete(data.seq);
                 if (data.ok){
+                    if (typeof data.ver === 'number' && data.ver < net._lastAppliedVer) return;
+                    if (typeof data.ver === 'number') net._lastAppliedVer = data.ver;
                     netToast('✅ #' + data.seq + ' 已確認', '#7cff7c');
                     try {
                         const parsed = JSON.parse(data.state);
@@ -15092,6 +15154,7 @@ net.leave = function(){
     net.isHost = net.isGuest = false;
     net.roomCode = net.remoteName = null;
     _lastKangcaoSig = '';
+    net._stateVer = 0; net._lastAppliedVer = 0;
     net._pending.clear();	
     try { sessionStorage.removeItem('caowei_net'); } catch(e){ console.warn('[net] ignored error:', e); }	
     hideModal();
@@ -15256,7 +15319,7 @@ if (typeof attachKangCaoGlobals === "function" && !window.__getKangCaoSyncState)
         <button class="sg-phrase-btn" onclick="sendChatText('快點出牌')">快點出牌</button>
         <button class="sg-phrase-btn" onclick="sendChatText('承讓')">承讓</button>
         <button class="sg-phrase-btn" onclick="sendChatText('求饒')">求饒</button>
-        <button class="sg-phrase-btn sg-advisor-btn" onclick="askAdvisorAI()" title="請軍師（AI）分析當前局勢並給予建議">🪭 問軍師</button>
+        <button class="sg-phrase-btn sg-advisor-btn" onclick="askAdvisorAI()" title="請軍師（AI）分析當前局勢並給予建議">📜 問軍師</button>
       </div>
     </div>
     <div class="sg-chat-input-row">

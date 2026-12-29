@@ -36,7 +36,7 @@ const net = {
     broadcastTimer: null, broadcastDelay: 60,
     _suppressBroadcast: false,
     debug: false,
-    _seq: 0, _pending: new Map(),
+    _seq: 0, _stateVer: 0, _lastAppliedVer: 0, _pending: new Map(),
 
     // ★ NEW: control mode — 'shared' (both can act anytime) or 'turn' (only active side)
     controlMode: 'shared'
@@ -76,8 +76,9 @@ const ALWAYS_ALLOWED = [
     'retreatInvaders',   // ★ both sides can retreat during a battle
     'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
     'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
-    'useKangCaoStrategist','passKangCao',
+    'selectKangCaoTroopOnMap','useKangCaoStrategist','passKangCao',
     'selectBattleStriker','rollBattleDie','rollAllBattleDice',
+    'rerollBattleMiniDie','useBattleStrategist','applyBattleDamageTo',
     'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'
 ];
 
@@ -172,7 +173,7 @@ function resolveEl(info){
         if (found) return found;
     }
     if (info.pieceFaction){
-        return document.querySelector('.chess-piece.piece-'+info.pieceFaction) || null;
+        return document.querySelector('.chess-piece.piece-'+info.pieceFaction+':not(.kc-chess-clone)') || null;
     }
     if (info.troop) return document.getElementById('tw-'+info.troop);
     if (info.id) return document.getElementById(info.id);
@@ -231,7 +232,8 @@ net.broadcastNow = function(){
     if (!net.isHost || !net.conn || !net.conn.open) return;
     try {
         const state = window.captureGameState();
-        net.conn.send({ type:'STATE', state: JSON.stringify(state) });
+        const ver = ++net._stateVer;
+        net.conn.send({ type:'STATE', ver, state: JSON.stringify(state) });
     } catch(e){ console.warn('[net] broadcast failed', e); }
 };
 
@@ -279,9 +281,10 @@ const NET_ACTIONS = [
     'retreatInvaders',
     'openKangCaoUI','closeKangCaoUI','rollKangCaoPopup','passKangCaoReroll',
     'selectKangCaoFaction','deployKangCaoTroop','healKangCaoTroop',
-    'useKangCaoStrategist','passKangCao',
+    'selectKangCaoTroopOnMap','useKangCaoStrategist','passKangCao',
     'selectBattleStriker','rollBattleDie','rollAllBattleDice',
-    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'    // ★
+    'rerollBattleMiniDie','useBattleStrategist','applyBattleDamageTo',
+    'confirmBattleDice','battleAdjustHp','handleBattleRetreat','closeBattleUI'
 ];
 
 /* ★ Actions that are "local selection" — the guest must ALSO run them locally,
@@ -542,16 +545,17 @@ net.createRoom = function(){
                 finally { net.applyingRemote = false; }
 
                 try {
+                    const ver = ++net._stateVer;
                     c.send({
                         type: 'ACTION_ACK',
                         seq: data.seq,
+                        ver,
                         ok, error: errMsg,
                         state: JSON.stringify(window.captureGameState())
                     });
                 } catch(e){ console.warn('[net] ack send failed', e); }
 
                 netToast((ok?'← ':'❌ ') + data.action + ' #' + data.seq, ok?'#ffd700':'#ff8080');
-                net.scheduleBroadcast();
                 return;
             }
 
@@ -620,6 +624,8 @@ net.joinRoom = function(prefilledCode){
         c.on('data', (data)=>{
             if (!data || typeof data!=='object') return;
             if (data.type==='STATE'){
+                if (typeof data.ver === 'number' && data.ver < net._lastAppliedVer) return;
+                if (typeof data.ver === 'number') net._lastAppliedVer = data.ver;
                 try {
                     const parsed = JSON.parse(data.state);
                     net.applyingRemote = true;
@@ -631,6 +637,8 @@ net.joinRoom = function(prefilledCode){
             if (data.type==='ACTION_ACK'){
                 net._pending.delete(data.seq);
                 if (data.ok){
+                    if (typeof data.ver === 'number' && data.ver < net._lastAppliedVer) return;
+                    if (typeof data.ver === 'number') net._lastAppliedVer = data.ver;
                     netToast('✅ #' + data.seq + ' 已確認', '#7cff7c');
                     try {
                         const parsed = JSON.parse(data.state);
@@ -684,6 +692,7 @@ net.leave = function(){
     net.isHost = net.isGuest = false;
     net.roomCode = net.remoteName = null;
     _lastKangcaoSig = '';
+    net._stateVer = 0; net._lastAppliedVer = 0;
     net._pending.clear();	
     try { sessionStorage.removeItem('caowei_net'); } catch(e){ console.warn('[net] ignored error:', e); }	
     hideModal();

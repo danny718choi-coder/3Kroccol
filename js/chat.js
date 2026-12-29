@@ -5,7 +5,7 @@
  * Syncs live over PeerJS connection mode via window.__netSendChat (when connected).
  */
 
-const CHAT_QUICK_EMOJIS = ['😂', '😱', '🤔', '👍', '🔥', '😭'];
+const CHAT_QUICK_EMOJIS = ['😂', '😱', '🤔', '👍', '🔥', '😭', '😤', '🤝', '🎉', '💀', '🫡', '🙏', '👀', '⚔️', '🛡️', '🎲'];
 const CHAT_QUICK_PHRASES = ['好棋！', '快點出牌', '承讓', '求饒'];
 
 let _chatOpen = false;
@@ -96,6 +96,10 @@ export function receiveChatMessage(msg) {
   if (!_chatOpen) {
     _chatUnread++;
     _chatRenderBadge();
+    // Show a prominent floating bubble for incoming messages from remote player / AI
+    if (msg.side !== 'local' && !msg._skipBubble) {
+      showAIBubble(msg.sender || '對方', text.slice(0, 120), msg.side || 'advisor', true);
+    }
   }
   _chatRenderMessages();
   if (window.__fx && typeof window.__fx.playSfx === 'function' && msg.side !== 'local') {
@@ -149,8 +153,8 @@ export function setAIChatEnabled(enabled) {
   }
 }
 
-export function showAIBubble(sender, text, side = 'advisor') {
-  if (!_aiChatEnabled) return;
+export function showAIBubble(sender, text, side = 'advisor', forceShow = false) {
+  if (!forceShow && !_aiChatEnabled) return;
   const bubble = document.getElementById('sg-ai-bubble');
   if (!bubble) return;
   bubble.className = 'sg-ai-bubble is-' + side + ' is-visible';
@@ -172,7 +176,7 @@ export function aiChatSpeak(side, text) {
   const clean = String(text || '').trim();
   if (!clean) return;
   const sender = side === 'cao' ? '曹操 AI' : (side === 'anti' ? '反曹 AI' : '軍師');
-  receiveChatMessage({ sender, side: side || 'local', text: clean, ts: Date.now() });
+  receiveChatMessage({ sender, side: side || 'local', text: clean, ts: Date.now(), _skipBubble: true });
   showAIBubble(sender, clean, side || 'advisor');
 }
 
@@ -196,7 +200,7 @@ export function askAdvisorAI() {
   const key = (a) => a ? JSON.stringify([a.type, a.faction, a.troopId, a.troopIds, a.to || a.target]) : 'pass';
 
   _advisorBusy = true;
-  receiveChatMessage({ sender: '軍師', side, text: `🪭 正為${sideZh}推演三策…` });
+  receiveChatMessage({ sender: '軍師', side, text: `📜 正為${sideZh}推演三策…` });
   showAIBubble('軍師', `正為${sideZh}推演上中下三策…`, 'advisor');
   setTimeout(() => {
     try {

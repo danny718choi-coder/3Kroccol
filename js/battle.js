@@ -827,6 +827,10 @@ export function renderBattleUI() {
   }
 
   // Bottom retreat button: ONLY usable before battle truly starts (before first die thrown)
+  if (window.__net && window.__net.isHost && !window.__net.applyingRemote && typeof window.__net.scheduleBroadcast === 'function') {
+    window.__net.scheduleBroadcast();
+  }
+
   if (retreatBtn) {
     const canRetreat = !_battle.hasRolledAnyDie && _battle.step !== 'done';
     retreatBtn.disabled = !canRetreat;

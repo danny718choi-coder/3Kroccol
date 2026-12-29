@@ -261,7 +261,7 @@ function _rpFormatEventLabel(ev, w) {
     case 'troop_hp_change': return `${ev.delta > 0 ? '💚' : '💔'} ${_rpTroopName(ev.troopId)} 兵力 ${ev.hpBefore} → ${ev.hpAfter}（${p(ev.loc)}）`;
     case 'troop_recovery_start': return `⏳ ${_rpTroopName(ev.troopId)} 陣亡，排至第 ${ev.recoversRound} 回合恢復`;
     case 'troop_to_pool': return `↩ ${_rpTroopName(ev.troopId)} 返回待命區`;
-    case 'strategist_flip': return `🪭 軍師${ev.nowFlipped ? '翻面' : '翻回'}：${ev.name || ''}`;
+    case 'strategist_flip': return `📜 軍師${ev.nowFlipped ? '翻面' : '翻回'}：${ev.name || ''}`;
     case 'emperor_flip': return `👑 獻帝${ev.nowFlipped ? '已使用' : '重置'}`;
     case 'faction_eliminated': return `☠ 勢力滅亡：${f(ev.faction)}（觸發即時抗曹判定）`;
     case 'ai_decision': return `🤖 AI 決策（${ev.side === 'cao' ? '曹操' : '反曹'}）：${ev.action || ''}`;
@@ -440,7 +440,7 @@ export function buildReplayFrames(events) {
     } else if (tp === 'strategist_flip') {
       if (ev.name && w.strategists[ev.name]) w.strategists[ev.name].flipped = !!ev.nowFlipped;
       if (w.battleUIState) {
-        w.battleUIState.banner = `🪭 ${ev.name || ''}${ev.nowFlipped ? ' 翻面準備改判' : ' 翻回'}`;
+        w.battleUIState.banner = `📜 ${ev.name || ''}${ev.nowFlipped ? ' 翻面準備改判' : ' 翻回'}`;
       }
     } else if (tp === 'emperor_flip') {
       w.emperorFlipped = !!ev.nowFlipped;

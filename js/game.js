@@ -251,7 +251,7 @@ function updateAIStatusBar(){
   const bar = document.getElementById('ai-status-bar');
   if(!bar) return;
   const anyAI = hasAnyAI();
-  const onlineActive = (typeof net !== 'undefined' && (net.isHost || net.isGuest));
+  const onlineActive = !!(window.__net && (window.__net.isHost || window.__net.isGuest));
   if(!anyAI || onlineActive){
     bar.style.display = 'none';
     return;
@@ -328,7 +328,7 @@ function toggleAIPause(){
 
 function stepAIOnce(){
   if(typeof gameOver !== 'undefined' && gameOver) return;
-  if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
+  if(window.__net && (window.__net.isHost || window.__net.isGuest)) return;
   if(!gameStarted) markGameStarted();
   const side = sideOfPlayerTurn();
   if(modeConfig[side] !== 'ai'){
@@ -637,7 +637,7 @@ function maybeRunAI(){
   updateAIStatusBar();
   if(aiPaused) return;
   if(!gameStarted || gameOver) return;
-  if(typeof net !== 'undefined' && (net.isHost || net.isGuest)) return;
+  if(window.__net && (window.__net.isHost || window.__net.isGuest)) return;
   const kcOpen = typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen();
   const bmEl = document.getElementById('battle-modal');
   const bmOpen = !!(bmEl && bmEl.style.display !== 'none');
@@ -2490,6 +2490,7 @@ let currentRound=1;let stateIndex=0;
 let autoAdvanceTimer = null;
 function scheduleAutoAdvance(){
   if(window.__isReplaying) return;
+  if(window.__net && window.__net.isGuest) return;
   if(!gameStarted || gameOver) return;   // no auto-advance before game start / after game over
   if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return; // 抗曹判定 NEVER advances turn!
   if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);

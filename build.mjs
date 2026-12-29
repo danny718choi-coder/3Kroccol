@@ -55,4 +55,4 @@ const outHtml = templateHtml
   .replace('<!-- __INLINE_JS__ -->', `<script>\n${finalJs}\n</script>`);
 
 fs.writeFileSync(path.join(__dirname, 'index.html'), outHtml, 'utf8');
-console.log(`Built self-contained index.html (v2.7.5): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);
+console.log(`Built self-contained index.html (v2.7.9): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);

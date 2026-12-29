@@ -327,6 +327,7 @@ export function openKangCaoUI(reason = 'round', eliminatedFaction = null) {
 }
 
 export function closeKangCaoUI(skipSync = false) {
+  const _closedReason = _kcState ? _kcState.reason : null;
   const modal = document.getElementById('kangcao-modal');
   if (modal) modal.style.display = 'none';
   _kcState = null;
@@ -336,6 +337,11 @@ export function closeKangCaoUI(skipSync = false) {
     return;
   }
   if (!skipSync && typeof window.scheduleAutoSave === 'function') window.scheduleAutoSave();
+  // When an elimination 抗曹判定 interrupts the end of a battle, closeBattleUI()
+  // deferred auto-advance; resume it now once the final queued elimination check closes.
+  if (!skipSync && !window.__isReplaying && _closedReason === 'elimination' && typeof window.scheduleAutoAdvance === 'function') {
+    window.scheduleAutoAdvance();
+  }
   if (typeof window.scheduleAICheck === 'function') window.scheduleAICheck();
 }
 
@@ -732,6 +738,10 @@ export function renderKangCaoUI() {
     } else {
       stratsEl.innerHTML = '';
     }
+  }
+
+  if (window.__net && window.__net.isHost && !window.__net.applyingRemote && typeof window.__net.scheduleBroadcast === 'function') {
+    window.__net.scheduleBroadcast();
   }
 
   if (footerEl) {
