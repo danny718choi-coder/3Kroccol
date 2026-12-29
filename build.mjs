@@ -32,6 +32,7 @@ const jsFiles = [
   'js/fx.js',
   'js/chat.js',
   'js/ai.js',
+  'js/replay.js',
   'js/net.js'
 ];
 
@@ -40,7 +41,8 @@ const bundledJs = jsFiles
     const code = stripModuleSyntax(read(file));
     if (file === 'js/net.js') {
       return `/* ===== pre-net globals ===== */\nif (typeof attachBattleGlobals === "function") attachBattleGlobals();\nif (typeof attachKangCaoGlobals === "function") attachKangCaoGlobals();\nif (typeof attachFXGlobals === "function") attachFXGlobals();
-if (typeof attachChatGlobals === "function") attachChatGlobals();\nif (typeof attachAIGlobals === "function") attachAIGlobals();\n\n/* ===== ${file} ===== */\n${code}`;
+if (typeof attachChatGlobals === "function") attachChatGlobals();\nif (typeof attachAIGlobals === "function") attachAIGlobals();
+if (typeof attachReplayGlobals === "function") attachReplayGlobals();\n\n/* ===== ${file} ===== */\n${code}`;
     }
     return `/* ===== ${file} ===== */\n${code}`;
   })
@@ -53,4 +55,4 @@ const outHtml = templateHtml
   .replace('<!-- __INLINE_JS__ -->', `<script>\n${finalJs}\n</script>`);
 
 fs.writeFileSync(path.join(__dirname, 'index.html'), outHtml, 'utf8');
-console.log(`Built self-contained index.html (v2.6): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);
+console.log(`Built self-contained index.html (v2.7.5): ${Buffer.byteLength(outHtml, 'utf8').toLocaleString()} bytes`);

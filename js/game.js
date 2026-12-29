@@ -39,6 +39,7 @@ const BIGLOG = {
 };
 
 function bigLogEvent(type, data){
+  if (window.__isReplaying) return;
   const now = Date.now();
   const entry = Object.assign({
     t: now - BIGLOG.startTime,
@@ -378,7 +379,7 @@ function startModeGame(){
   scheduleAICheck();
 }
 
-function scheduleAICheck(){ setTimeout(maybeRunAI, 60); }
+function scheduleAICheck(){ if (window.__isReplaying) return; setTimeout(maybeRunAI, 60); }
 window.scheduleAICheck = scheduleAICheck;
 window.__sideOfPlayerTurn = sideOfPlayerTurn;
 
@@ -2488,6 +2489,7 @@ let currentRound=1;let stateIndex=0;
 
 let autoAdvanceTimer = null;
 function scheduleAutoAdvance(){
+  if(window.__isReplaying) return;
   if(!gameStarted || gameOver) return;   // no auto-advance before game start / after game over
   if((typeof window.__isKangCaoOpen === 'function' && window.__isKangCaoOpen()) || (typeof window.__hasPendingKangCao === 'function' && window.__hasPendingKangCao())) return; // 抗曹判定 NEVER advances turn!
   if(autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
@@ -2662,7 +2664,40 @@ function closeGameOverBanner(){
 
 function autoFlipPieces(){document.querySelectorAll('#content-liancao .chess-piece, #content-zhongli .chess-piece').forEach(p=>p.classList.remove('flipped'))}
 function autoFlipStrategists(){document.querySelectorAll('.strategist-row .strategist-piece').forEach(p=>p.classList.remove('flipped'))}
-function autoFlipEmperor(){const e=document.getElementById('emperor-piece');if(e)e.classList.remove('flipped');}
+function caoControlsYingchuan(){
+  const prov = document.getElementById('region-yingchuan');
+  if(!prov) return false;
+  const troops = Array.from(prov.children).filter(c => c.classList && c.classList.contains('troop-wrapper') && !c.classList.contains('in-pool') && c.style.display !== 'none');
+  if(troops.length === 0) return false;
+  const hasCao = troops.some(w => troopConfig[w.dataset.troop] && troopConfig[w.dataset.troop].faction === 'caocao');
+  const hasNonCao = troops.some(w => troopConfig[w.dataset.troop] && troopConfig[w.dataset.troop].faction !== 'caocao');
+  return hasCao && !hasNonCao;
+}
+window.caoControlsYingchuan = caoControlsYingchuan;
+function syncEmperorAvailability(){
+  const emp = document.getElementById('emperor-piece');
+  if(!emp) return;
+  const owned = caoControlsYingchuan();
+  emp.classList.toggle('emperor-locked', !owned);
+  if(!owned){
+    emp.classList.add('flipped');
+    emp.title = '曹操未控制潁川（已鎖定，無法使用獻帝）';
+  } else {
+    emp.title = '漢獻帝（曹操控制潁川時每回合限用一次）';
+  }
+}
+window.syncEmperorAvailability = syncEmperorAvailability;
+function autoFlipEmperor(){
+  const e = document.getElementById('emperor-piece');
+  if(!e) return;
+  if(caoControlsYingchuan()){
+    e.classList.remove('flipped');
+    e.classList.remove('emperor-locked');
+  } else {
+    e.classList.add('flipped');
+    e.classList.add('emperor-locked');
+  }
+}
 
 function updateIndicator(){
   if (typeof window.__isBattleOpen === 'function' && window.__isBattleOpen()) return;
@@ -2742,10 +2777,21 @@ function flipStrategist(el){
   }
 }
 
-function flipEmperor(e){if(e)e.stopPropagation();const emp=document.getElementById('emperor-piece');if(emp)emp.classList.toggle('flipped');}
+function flipEmperor(e){
+  if(e) e.stopPropagation();
+  const emp = document.getElementById('emperor-piece');
+  if(!emp) return;
+  if(!caoControlsYingchuan()){
+    syncEmperorAvailability();
+    if(typeof showToast === 'function') showToast('曹操未控制潁川，無法使用獻帝！');
+    return;
+  }
+  emp.classList.toggle('flipped');
+}
 function flipEmperorToBack(){const emp=document.getElementById('emperor-piece');if(emp&&!emp.classList.contains('flipped'))emp.classList.add('flipped');}
 function isFactionAlliedToCao(faction){return !!document.querySelector('#content-liancao .chess-piece.piece-'+faction);}
 function checkEmperorFlipOnTroopMove(faction){
+  if(!caoControlsYingchuan()){ flipEmperorToBack(); return; }
   if(!isCaoCaoTurn)return;
   if(!faction||faction==='caocao')return;
   if(!isFactionAlliedToCao(faction))return;
@@ -3241,6 +3287,7 @@ function recalcVP(){
   if(box) box.classList.toggle('victory', total >= 8);
   // ★ NEW: update danger coloring
   updateVPDangerClasses();
+  syncEmperorAvailability();
 }
 
 /* ★ NEW: VP danger color classes
@@ -4506,6 +4553,7 @@ function applyGameState(state){
   if(emp){
     if(state.emperorFlipped) emp.classList.add('flipped');
     else emp.classList.remove('flipped');
+    if(!window.__isReplaying) syncEmperorAvailability();
   }
 
   const kc=document.getElementById('kangcao-btn');

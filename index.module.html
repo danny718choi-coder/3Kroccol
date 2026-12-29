@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>曹魏開國 - 遊戲追蹤器 v2.6</title>
+<title>曹魏開國 - 遊戲追蹤器 v2.7.5</title>
 <!-- __INLINE_CSS__ -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
@@ -659,6 +659,8 @@
       <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;">
         <span id="log-count" style="color:#888;font-size:12px;">0 筆事件</span>
         <button class="dbg-btn" onclick="downloadBigLog()">💾 下載日誌 (.jsonl)</button>
+        <button class="dbg-btn success" onclick="startReplayCurrentGame()">🎬 回放本局</button>
+        <label class="dbg-btn" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;">📂 載入回放檔<input type="file" accept=".jsonl,.json,.txt" style="display:none" onchange="handleReplayFileInput(this)"></label>
         <button class="dbg-btn" onclick="copyBigLog()">📋 複製</button>
         <button class="dbg-btn danger" onclick="clearBigLog()">🗑 清空</button>
         <button class="dbg-btn" onclick="refreshBigLogView()">🔄 重新整理</button>
@@ -701,7 +703,7 @@
     </div>
     <div class="battle-footer">
       <div class="battle-footer-left">
-        <button class="battle-retreat-btn" id="battle-retreat-btn" onclick="handleBattleRetreat()">撤退</button>
+        <button class="battle-retreat-btn" id="battle-retreat-btn" onclick="handleBattleRetreat()">Debug 強制撤退</button>
         <button class="battle-action-btn primary" id="battle-close-btn" onclick="closeBattleUI()" style="display:none;">結束戰鬥</button>
         <div class="battle-strat-area" id="battle-strat-area"></div>
       </div>
@@ -733,6 +735,7 @@
         <input type="checkbox" id="sg-ai-chat-enabled" checked onchange="setAIChatEnabled(this.checked)">
         <span>AI 對話</span>
       </label>
+      <button class="sg-chat-mini-btn" id="rp-quick-btn" onclick="startReplayCurrentGame()" title="一步步回放本局或載入 .jsonl">🎬 回放</button>
       <button class="sg-chat-mini-btn" id="fx-sfx-btn" onclick="toggleSfx()" title="開關遊戲音效">🔊 音效</button>
       <button class="sg-chat-mini-btn" id="fx-bgm-btn" onclick="toggleBgm()" title="載入或開關本地音樂檔（支援 CC-BY MP3）">🎵 載入音樂</button>
       <input type="file" id="fx-bgm-file-input" accept="audio/*" style="display:none" onchange="loadLocalBgmFile(this.files[0]); this.value='';">

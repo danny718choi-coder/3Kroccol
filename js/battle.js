@@ -531,6 +531,9 @@ export function useBattleStrategist(stratIdx, isAI = false) {
       });
     }
     renderBattleUI();
+    if (isAI && typeof window.scheduleAICheck === 'function') {
+      setTimeout(() => window.scheduleAICheck(), 150);
+    }
   };
 
   if (window.__fx) window.__fx.playSfx('dice');
@@ -828,7 +831,7 @@ export function renderBattleUI() {
     const canRetreat = !_battle.hasRolledAnyDie && _battle.step !== 'done';
     retreatBtn.disabled = !canRetreat;
     retreatBtn.style.opacity = canRetreat ? '1' : '0.45';
-    retreatBtn.title = canRetreat ? '開戰前反悔撤退回出發地' : '戰鬥已開始，依規則須打完後自動結算';
+    retreatBtn.title = canRetreat ? 'Debug：強制撤退回出發地' : '戰鬥已開始，依規則須打完後自動結算';
   }
   if (closeBtn) {
     closeBtn.style.display = _battle.step === 'done' ? '' : 'none';
@@ -944,7 +947,10 @@ export function attachBattleGlobals() {
   window.__applyBattleSyncState = applyBattleSyncState;
   window.__battleTryAIReroll = function () {
     if (!_battle || _battle.step !== 'reroll_or_confirm' || !_battle.activeStrikerId || _battle.rerollingDieIdx != null) return false;
-    if (_battle._aiRerolledKey === (_battle.activeStrikerId + '|' + _battle.acted.size)) return false;
+    const _strikeKey = _battle.activeStrikerId + '|' + _battle.acted.size;
+    if (!_battle._aiRerollCounts) _battle._aiRerollCounts = {};
+    const _usedRerolls = _battle._aiRerollCounts[_strikeKey] || 0;
+    if (_usedRerolls >= 3) return false;
     const strikerId = _battle.activeStrikerId;
     const { troopConfig, troopState } = window.__gameRef;
     const cfg = troopConfig[strikerId];
@@ -991,7 +997,7 @@ export function attachBattleGlobals() {
     }
     if (!chosenStrat || chosenDieIdx < 0) return false;
 
-    _battle._aiRerolledKey = strikerId + '|' + _battle.acted.size;
+    _battle._aiRerollCounts[_strikeKey] = _usedRerolls + 1;
     _battle.selectedDieIdx = chosenDieIdx;
     useBattleStrategist(chosenStrat.idx, true);
     return true;

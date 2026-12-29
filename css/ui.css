@@ -1926,3 +1926,124 @@
   z-index: 9990;
   animation: fxFlashAnim 0.3s ease-out forwards;
 }
+
+
+/* ===== Replay Bar (v2.7) ===== */
+.replay-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(860px, 96vw);
+  z-index: 12000;
+  background: rgba(18, 16, 14, 0.94);
+  border: 1.5px solid #d4af37;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #f5efe0;
+  font-family: inherit;
+  backdrop-filter: blur(6px);
+}
+.rp-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+.rp-badge {
+  background: #d4af37;
+  color: #181410;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.rp-meta {
+  color: #ffd97d;
+  font-weight: 700;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.rp-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f8f5ec;
+}
+.rp-ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.rp-btn {
+  background: #2b251e;
+  color: #f5efe0;
+  border: 1px solid #6b5835;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+.rp-btn:hover {
+  background: #3d3326;
+  border-color: #d4af37;
+}
+.rp-btn.rp-play {
+  background: #b88a1e;
+  color: #111;
+  font-weight: 700;
+  border-color: #e6c667;
+  min-width: 72px;
+}
+.rp-btn.rp-play:hover {
+  background: #d4a62f;
+}
+.rp-btn.rp-exit {
+  background: #5a2222;
+  border-color: #a04444;
+  font-size: 12px;
+  padding: 2px 8px;
+}
+.rp-speed {
+  background: #2b251e;
+  color: #ffd97d;
+  border: 1px solid #6b5835;
+  border-radius: 7px;
+  padding: 4px 4px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.rp-scrubber {
+  flex: 1;
+  min-width: 90px;
+  accent-color: #d4af37;
+  cursor: pointer;
+}
+.rp-counter {
+  font-size: 12px;
+  color: #ccc;
+  min-width: 58px;
+  text-align: right;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .replay-bar { bottom: 6px; padding: 6px 8px; }
+  .rp-ctrl-row { flex-wrap: wrap; }
+  .rp-scrubber { min-width: 120px; order: 10; width: 100%; }
+}
+
+#emperor-piece.emperor-locked { opacity: 0.45; filter: grayscale(0.85); cursor: not-allowed; }

@@ -253,6 +253,19 @@ export function simulateBattleEV(atkIds, defIds, cfgMap = troopConfig, stateMap 
 /**
  * Strategic board evaluation from Cao Cao's perspective (+ = better for Cao, - = better for Anti-Cao).
  */
+function _caoControlsYingchuan(troopState) {
+  let hasCao = false;
+  let hasNonCao = false;
+  for (const id in troopState) {
+    const s = troopState[id];
+    const cfg = troopConfig[id];
+    if (!cfg || !s || s.hp <= 0 || s.location !== 'region-yingchuan') continue;
+    if (cfg.faction === 'caocao') hasCao = true;
+    else hasNonCao = true;
+  }
+  return hasCao && !hasNonCao;
+}
+
 export function evaluateBoardState(simState) {
   const curRound = simState.round || 1;
   const roundWeight = curRound === 6 ? 3.2 : (1 + Math.max(0, curRound - 1) * 0.25);
@@ -263,7 +276,7 @@ export function evaluateBoardState(simState) {
   score += vp * 18 * roundWeight;
   // Critical rule thresholds: >= 6 triggers 抗曹判定, >= 7 grants 先手 next round!
   const neutralRemaining = Object.values(simState.diplo || {}).filter((d) => d && d.col === 'zhongli').length;
-  if (vp >= 7) score += curRound === 6 ? 60 : 26;
+  if (vp >= 7) score += curRound === 6 ? 85 : 34;
   else if (vp >= 6 && curRound < 6 && neutralRemaining > 0) score -= 12; // Triggers 抗曹判定 risk without gaining 先手!
 
   // 2. Troop power & faction survival (already reflects diplomacy side via _factionSide!)
@@ -285,14 +298,17 @@ export function evaluateBoardState(simState) {
     if (s.location && s.location.startsWith('region-')) {
       // Passive 聯曹 allies don't score VP and can't attack without the Emperor — value them lower than core caocao forces.
       const isLiancaoAlly = f !== 'caocao' && simState.diplo[f]?.col === 'liancao';
-      const roleMult = isLiancaoAlly ? (simState.emperorReady ? 0.7 : 0.45) : 1.0;
+      const roleMult = isLiancaoAlly ? ((simState.emperorReady && _caoControlsYingchuan(simState.troopState)) ? 0.7 : 0.45) : 1.0;
       score += sign * roleMult * (power * 1.4 + s.hp * 2.5);
       // Wound / attrition penalty encourages healing damaged troops (especially high-combat stars & 1-HP units)
       const missingHp = Math.max(0, (s.maxHp || cfg.maxHp || s.hp) - s.hp);
       if (missingHp > 0) {
+        const isCoreCao = f === 'caocao' && (id === 'caocao' || id === 'xiahoudun' || id === 'xiahouyuan' || id === 'caoren' || id === 'xuhuang');
         const starFactor = combat >= 4 ? 2.2 : (combat >= 3 ? 1.5 : 1.0);
-        const criticalBonus = s.hp <= 1 ? 6 : (s.hp === 2 ? 3 : 0);
-        const woundEndgameScale = curRound === 6 ? 0.45 : (curRound === 5 ? 0.8 : 1.0);
+        // Round 5 deaths wrap to Round 1 (permanently lost for the rest of the 6-round game)
+        const r5CoreSave = (curRound === 5 && isCoreCao && s.hp <= 1) ? 10 : 0;
+        const criticalBonus = (s.hp <= 1 ? 6 : (s.hp === 2 ? 3 : 0)) + r5CoreSave;
+        const woundEndgameScale = curRound === 6 ? 0.45 : (curRound === 5 ? (isCoreCao && s.hp <= 1 ? 1.15 : 0.8) : 1.0);
         score -= sign * roleMult * woundEndgameScale * (missingHp * 3.8 * starFactor + criticalBonus);
       }
       facPower[f] = (facPower[f] || 0) + power;
@@ -309,16 +325,26 @@ export function evaluateBoardState(simState) {
   // 3. Diplomacy positional value (NO double-counting army power!) + Anti-Cao 4-slot blocking
   let hasLiancaoAlly = false;
   let fancaoSlots = 0;
+  const caoHoldsYingchuan = _provinceController('region-yingchuan', simState.troopState, simState.diplo) === 'cao';
   for (const [fac, info] of Object.entries(simState.diplo)) {
     if (!info || info.col === 'eliminated') continue;
     const lvl = DIPLO_VALUE[info.col] || 0;
     // Pure positional & stability bonus (army power is already flipped in section 2)
     score += lvl * 8;
-    if (info.col === 'liancao') hasLiancaoAlly = true;
+    const fHp = facHp[fac] || 0;
+    if (info.col === 'liancao') {
+      hasLiancaoAlly = true;
+      // Fix A: High-value early allies — 劉表 (7-HP buffer + 蒯越) & 張繡 (shields 潁川 southern flank)
+      if (fac === 'liubiao' && curRound <= 4 && fHp >= 4) score += 6;
+      if (fac === 'zhangxiu' && caoHoldsYingchuan) score += 5;
+      if (fac === 'liubei' && curRound <= 4 && fHp >= 2) score += 4;
+    }
     if (info.col === 'fancao') {
       fancaoSlots++;
       const pwr = facPower[fac] || 0;
-      const hp = facHp[fac] || 0;
+      const hp = fHp;
+      // Zhang Xiu turning 反曹 points directly at 潁川 (2 VP + Emperor)
+      if (fac === 'zhangxiu' && caoHoldsYingchuan && hp > 0) score -= 8;
       // Anti-Cao slot blocking: weak or crippled faction occupying 1 of 4 slots blocks stronger warlords!
       if (hp > 0 && (hp <= 2 || pwr <= 10)) {
         score += 9;
@@ -327,8 +353,8 @@ export function evaluateBoardState(simState) {
       }
     }
   }
-  // If all 4 Anti-Cao slots are full, harder for Anti-Cao to recruit/rally new threats
-  if (fancaoSlots >= 4) score += 4;
+  // Fix B: If all 4 Anti-Cao slots are full, Anti-Cao cannot add new threats via 抗曹判定
+  if (fancaoSlots >= 4) score += 10;
 
   // 4. Rule 5.1 Elimination penalty vs. Crippled-but-alive pinning
   const elimPenaltyWeight = curRound < 6 ? 12 : 4;
@@ -379,10 +405,27 @@ export function evaluateBoardState(simState) {
       const gapPenalty = Math.min(cap, (effectiveThreat - defPwr) * mult + emptyBonus);
       score += sign * gapPenalty;
     }
+    // Fix 1: Yingchuan (潁川) is worth 2 VP PLUS the Emperor Seat (挾天子以令諸侯).
+    if (provId === 'region-yingchuan') {
+      const empMatters = !!(simState.emperorReady || hasLiancaoAlly);
+      if (ctrl === 'cao' && effectiveThreat >= 4) {
+        if (defPwr === 0) {
+          score -= empMatters ? 16 : 8;
+        } else if (defPwr < effectiveThreat * 0.75) {
+          score -= empMatters ? 9 : 4;
+        }
+      } else if (ctrl === 'anti' && curRound < 6) {
+        const caoAdjMax = Math.max(0, ...(PROVINCE_ADJ[provId] || []).map((adj) => (provPower[adj] && provPower[adj].cao) || 0));
+        if (caoAdjMax >= Math.max(8, defPwr * 0.9)) {
+          score += empMatters ? 8 : 4;
+        }
+      }
+    }
   }
 
   // 6. Emperor readiness (挾天子以令諸侯) & unused strategist reroll tempo
-  if (simState.emperorReady) {
+  const _empActive = !!(simState.emperorReady && _caoControlsYingchuan(simState.troopState));
+  if (_empActive) {
     score += curRound === 6 ? (hasLiancaoAlly ? 2 : 0.5) : (hasLiancaoAlly ? 7 : 3);
   }
   for (const [fac, cnt] of Object.entries(simState.strategists || {})) {
@@ -415,7 +458,7 @@ export function evaluateBoardState(simState) {
       if (!wounded) continue;
       const defHp = defs.reduce((sum, u) => sum + u.hp, 0);
       const defPwr = defs.reduce((sum, u) => sum + u.hp * u.combat, 0);
-      const followUp = _countFollowUpStacks(provId, oppSide, simState.troopState, simState.diplo, simState.emperorReady);
+      const followUp = _countFollowUpStacks(provId, oppSide, simState.troopState, simState.diplo, _empActive);
       if (followUp.count <= 0) continue;
       const killReady = (followUp.maxPower >= defPwr * 0.75 || followUp.maxHp >= defHp) && defHp <= 3;
       const bonus = killReady ? (7 + resVal * 3) : (followUp.maxPower >= defPwr * 0.55 ? (3 + resVal * 1.5) : 0);
@@ -608,7 +651,7 @@ export function generateLegalActions(simState, side) {
       const dstCtrl = _provinceController(dst, troopState, diplo);
       const oppSide = side === 'cao' ? 'anti' : 'cao';
       const isEnemy = dstCtrl === oppSide;
-      if (isEnemy && isAllied && !simState.emperorReady) continue;
+      if (isEnemy && isAllied && !(simState.emperorReady && _caoControlsYingchuan(troopState))) continue;
 
       for (const groupIds of moveGroups) {
         if (isEnemy) {
@@ -620,7 +663,7 @@ export function generateLegalActions(simState, side) {
           if (side === 'anti' && !defFactions.has('caocao')) {
             const anyFlippableAlly = Array.from(defFactions).some((df) => diplo[df] && diplo[df].col === 'liancao' && !diplo[df].flipped);
             const allAllies = Array.from(defFactions).every((df) => diplo[df] && diplo[df].col === 'liancao');
-            if (allAllies && (anyFlippableAlly || !simState.emperorReady)) continue;
+            if (allAllies && (anyFlippableAlly || !(simState.emperorReady && _caoControlsYingchuan(troopState)))) continue;
           }
           const atkStrats = simState.strategists?.[stack.faction] || 0;
           let defStrats = 0;
@@ -634,6 +677,12 @@ export function generateLegalActions(simState, side) {
             : { count: 0 };
           // Only count follow-up if a DIFFERENT stack (not the raiding faction+province) can reach dst
           const hasOtherFollowUp = followUp.count >= 2;
+          // Fix 3: Cao should not throw low-power/low-odds stacks into non-Yingchuan side fights with no follow-up
+          const curRForAtk = simState.round || 1;
+          if (side === 'cao' && curRForAtk < 6 && dst !== 'region-yingchuan' && !hasOtherFollowUp) {
+            const lowOddsSideRaid = ev.atkWinRate < 0.22 && (ev.expectedDefHpLost || 0) < 1.35;
+            if (lowOddsSideRaid && (PROVINCE_RESOURCES[dst] || 0) <= 1) continue;
+          }
           actions.push({
             type: 'attack',
             faction: stack.faction,
@@ -696,6 +745,10 @@ export function applySimAction(simState, action) {
       if (next.troopState[id]) next.troopState[id].location = action.to;
     }
   } else if (action.type === 'attack') {
+    // Fix 1b: Attacking with a 聯曹 ally flips the Emperor (挾天子以令諸侯)
+    if (action.faction && action.faction !== 'caocao' && next.diplo[action.faction]?.col === 'liancao') {
+      next.emperorReady = false;
+    }
     // Expected-outcome transition for fast multi-ply lookahead
     const ev = action.ev || simulateBattleEV(action.troopIds, action.defIds, troopConfig, next.troopState, 60);
     if (ev.atkWinRate >= ev.defWinRate) {
@@ -990,7 +1043,7 @@ export function buildSimStateFromDOM() {
     diplo,
     fallen: new Set(ref.fallenFactions || []),
     strategists,
-    emperorReady: !!(emp && !emp.classList.contains('flipped'))
+    emperorReady: !!(emp && !emp.classList.contains('flipped') && _caoControlsYingchuan(ref.troopState || {}))
   };
 }
 

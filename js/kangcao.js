@@ -737,7 +737,7 @@ export function renderKangCaoUI() {
   if (footerEl) {
     footerEl.innerHTML = `
       <button class="kangcao-pass-btn" onclick="passKangCao()">放棄徵召／結束判定</button>
-      <button class="battle-action-btn" onclick="closeKangCaoUI()">關閉</button>
+      <button class="battle-action-btn" onclick="closeKangCaoUI()" title="Debug：強制關閉抗曹判定頁面">Debug 強制關閉頁面</button>
     `;
   }
 }
