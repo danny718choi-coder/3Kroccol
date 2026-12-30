@@ -494,11 +494,10 @@ export function selectBattleDieForReroll(idx) {
 export function useBattleStrategist(stratIdx, isAI = false) {
   if (!_battle || _battle.step !== 'reroll_or_confirm') return;
   if (_battle.selectedDieIdx === null) {
-    const strikerId = _battle.activeStrikerId;
-    const cfg = strikerId && window.__gameRef && window.__gameRef.troopConfig ? window.__gameRef.troopConfig[strikerId] : null;
-    const combat = (strikerId && window.__gameRef.troopState[strikerId] && window.__gameRef.troopState[strikerId].combat) || (cfg ? cfg.combat : 3);
-    const missIdx = _battle.dice.findIndex((v) => v !== null && v > combat);
-    _battle.selectedDieIdx = missIdx >= 0 ? missIdx : 0;
+    if (typeof window.showToast === 'function') {
+      window.showToast('請直接點選要重擲的骰子（點骰子會自動翻開謀士）');
+    }
+    return;
   }
   const strats = _getAvailableStrategists();
   const found = strats.find((s) => s.idx === stratIdx);
@@ -516,10 +515,9 @@ export function useBattleStrategist(stratIdx, isAI = false) {
   const finalizeReroll = () => {
     if (!_battle || _battle.step !== 'reroll_or_confirm') return;
     _battle.rerollingDieIdx = null;
-    const newVal = (_battle.dice[dieIdx] !== null && _battle.dice[dieIdx] !== undefined)
-      ? _battle.dice[dieIdx]
-      : (Math.floor(Math.random() * 6) + 1);
+    const newVal = Math.floor(Math.random() * 6) + 1;
     _battle.dice[dieIdx] = newVal;
+    _syncMiniDieToBottom(dieIdx, newVal);
     _battle.selectedDieIdx = null;
 
     const strikerId = _battle.activeStrikerId;
@@ -859,7 +857,7 @@ export function renderBattleUI() {
           ? ` style="--s-outer:${outer || '#334155'};--s-inner:${inner || '#475569'};--s-border:${border || '#94a3b8'}"`
           : '';
         const chars = Array.from(s.name).map((ch) => `<span>${ch}</span>`).join('');
-        return `<button class="battle-strat-btn battle-strat-tile battle-strat-mini" data-faction="${s.faction}" onclick="useBattleStrategist(${s.idx}, false)"${inlineStyle} title="使用${s.name}重擲骰子"><span class="battle-strat-mini-inner">${chars}</span></button>`;
+        return `<button class="battle-strat-btn battle-strat-tile battle-strat-mini" data-faction="${s.faction}" onclick="useBattleStrategist(${s.idx}, false)"${inlineStyle} title="點選上方骰子即自動翻開對應謀士重擲"><span class="battle-strat-mini-inner">${chars}</span></button>`;
       }).join('');
     } else {
       stratArea.innerHTML = '';
